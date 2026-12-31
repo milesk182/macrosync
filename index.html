@@ -169,6 +169,80 @@
   <!-- MAIN CONTENT -->
   <main class="flex-1 w-full max-w-3xl mx-auto px-4 pt-4 pb-28">
 
+    <!-- WELCOME / INTRODUCTION SCREEN (NEW USERS FIRST VISIT) -->
+    <section id="tab-welcome" class="hidden space-y-4">
+      <div class="bg-surface-900 border border-zinc-800 rounded-3xl p-6 shadow-xl space-y-5">
+        <div class="text-center space-y-2">
+          <div class="w-12 h-12 mx-auto rounded-2xl bg-gradient-to-br from-emerald-400 to-lime-500 flex items-center justify-center text-zinc-950 font-black text-xl shadow-lg shadow-emerald-500/20">M</div>
+          <h1 class="text-2xl font-extrabold text-white tracking-tight">Welcome to MacroSync!</h1>
+          <p class="text-xs text-zinc-400 max-w-sm mx-auto leading-relaxed">Your fast, private macro &amp; calorie tracker. Before you set up your profile, here are two quick tips:</p>
+        </div>
+
+        <!-- Step 1: Add to Home Screen -->
+        <div class="bg-surface-850 border border-zinc-800 rounded-2xl p-4 space-y-2.5">
+          <div class="flex items-start gap-3">
+            <div class="w-9 h-9 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 flex items-center justify-center flex-shrink-0">
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="w-4 h-4">
+                <path d="M3 10.5 12 3l9 7.5" />
+                <path d="M5 9.5V20a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9.5" />
+                <path d="M12 11.5v5" />
+                <path d="M9.5 14h5" />
+              </svg>
+            </div>
+            <div class="flex-1 min-w-0">
+              <div class="text-sm font-bold text-white flex items-center gap-1.5 flex-wrap">
+                <span>1. Add to Home Screen First</span>
+                <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400">Recommended</span>
+              </div>
+              <p class="text-xs text-zinc-400 mt-0.5 leading-relaxed">Install MacroSync like an app before entering your stats so your profile, logs, and API key stay saved inside the Home Screen icon (especially important on iPhone).</p>
+            </div>
+          </div>
+          <div id="welcome-install-actions" class="pt-0.5">
+            <button type="button" onclick="openInstallModal()" class="w-full bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/40 text-emerald-400 font-bold py-2.5 px-4 rounded-xl text-xs transition-colors">
+              Add to Home Screen (Android / iPhone)
+            </button>
+          </div>
+          <div id="welcome-already-installed" class="hidden text-xs font-semibold text-emerald-400 flex items-center gap-1.5 pt-0.5">
+            <i data-lucide="check-circle-2" class="w-4 h-4"></i>
+            <span>Already running from your Home Screen!</span>
+          </div>
+        </div>
+
+        <!-- Step 2: Link AI Meal Scanner API Key -->
+        <div class="bg-surface-850 border border-zinc-800 rounded-2xl p-4 space-y-2.5">
+          <div class="flex items-start gap-3">
+            <div class="w-9 h-9 rounded-xl bg-amber-500/15 border border-amber-500/30 text-amber-300 flex items-center justify-center flex-shrink-0">
+              <i data-lucide="sparkles" class="w-4 h-4"></i>
+            </div>
+            <div class="flex-1 min-w-0">
+              <div class="text-sm font-bold text-white flex items-center gap-1.5 flex-wrap">
+                <span>2. Link Your AI Meal Scanner</span>
+                <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-zinc-800 text-zinc-300">Optional</span>
+              </div>
+              <p class="text-xs text-zinc-400 mt-0.5 leading-relaxed">Connect a free <strong>Google Gemini</strong> API key (or ChatGPT / Claude) to snap a photo of your plate and automatically estimate calories and macros.</p>
+            </div>
+          </div>
+          <div class="flex flex-wrap gap-2 pt-0.5">
+            <button type="button" onclick="openAiHelpModal()" class="flex-1 min-w-[140px] bg-surface-900 hover:bg-surface-800 border border-zinc-700 text-zinc-200 font-semibold py-2 px-3 rounded-xl text-xs transition-colors">
+              ? How to Get Free Key
+            </button>
+            <button type="button" onclick="dismissIntro('goals')" class="flex-1 min-w-[140px] bg-surface-900 hover:bg-surface-800 border border-amber-500/30 text-amber-300 font-semibold py-2 px-3 rounded-xl text-xs transition-colors">
+              Link Key in Goals
+            </button>
+          </div>
+        </div>
+
+        <div class="space-y-2 pt-1">
+          <button type="button" onclick="dismissIntro('today')" class="w-full bg-gradient-to-r from-emerald-500 to-lime-500 hover:from-emerald-400 hover:to-lime-400 text-zinc-950 font-extrabold py-3 rounded-xl text-sm transition-all">
+            Continue to Profile Setup →
+          </button>
+          <button type="button" onclick="dismissIntro('today')" class="w-full text-center text-xs text-zinc-400 hover:text-white py-1">
+            Skip for now
+          </button>
+        </div>
+      </div>
+    </section>
+
     <!-- ONBOARDING (CLEAN SLATE) -->
     <section id="tab-onboarding" class="hidden space-y-5">
       <div class="bg-surface-900 border border-zinc-800 rounded-3xl p-6 shadow-xl space-y-5">
@@ -1561,6 +1635,25 @@
       };
     }
 
+    const INTRO_KEY = 'macrosync_intro_seen_v1';
+
+    function dismissIntro(goToTab = 'today') {
+      localStorage.setItem(INTRO_KEY, '1');
+      if (goToTab === 'goals') {
+        switchTab('goals');
+        setTimeout(() => {
+          const card = document.getElementById('ai-scanner-settings-card');
+          if (card) {
+            card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            card.classList.add('ring-2', 'ring-amber-400');
+            setTimeout(() => card.classList.remove('ring-2', 'ring-amber-400'), 2200);
+          }
+        }, 80);
+        return;
+      }
+      switchTab(goToTab);
+    }
+
     function switchTab(tab) {
       const prof = state.profiles[state.activeProfileId];
       const isNorma = state.activeProfileId === 'norma' || (prof && (prof.name || '').trim().toLowerCase() === 'norma');
@@ -1569,14 +1662,18 @@
 
       // Show Habits nav only for Norma
       document.getElementById('nav-desktop-habits').classList.toggle('hidden', !isNorma);
-      const showOb = (tab === 'today' && !prof.onboarded);
+      const introSeen = localStorage.getItem(INTRO_KEY) === '1';
+      const showWelcome = (tab === 'today' && !prof.onboarded && !introSeen);
+      const showOb = (tab === 'today' && !prof.onboarded && introSeen);
+
+      document.getElementById('tab-welcome').classList.toggle('hidden', !showWelcome);
       document.getElementById('tab-onboarding').classList.toggle('hidden', !showOb);
-      document.getElementById('tab-today').classList.toggle('hidden', tab !== 'today' || showOb);
+      document.getElementById('tab-today').classList.toggle('hidden', tab !== 'today' || showWelcome || showOb);
       document.getElementById('tab-progress').classList.toggle('hidden', tab !== 'progress');
       document.getElementById('tab-habits').classList.toggle('hidden', tab !== 'habits');
       document.getElementById('tab-library').classList.toggle('hidden', tab !== 'library');
       document.getElementById('tab-goals').classList.toggle('hidden', tab !== 'goals');
-      document.getElementById('fab-actions').classList.toggle('hidden', showOb || tab !== 'today');
+      document.getElementById('fab-actions').classList.toggle('hidden', showWelcome || showOb || tab !== 'today');
 
       document.querySelectorAll('.nav-btn-desktop').forEach(btn => {
         const active = btn.dataset.tab === tab;
@@ -1584,6 +1681,13 @@
         btn.className = `${hiddenCls}nav-btn-desktop inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-colors whitespace-nowrap flex-shrink-0 ${active ? 'bg-surface-800 text-emerald-400' : 'text-zinc-400 hover:text-white'}`;
       });
 
+      if (showWelcome) {
+        const installed = isStandaloneMode();
+        const actEl = document.getElementById('welcome-install-actions');
+        const doneEl = document.getElementById('welcome-already-installed');
+        if (actEl) actEl.classList.toggle('hidden', installed);
+        if (doneEl) doneEl.classList.toggle('hidden', !installed);
+      }
       if (showOb) {
         document.getElementById('ob-profile-name').textContent = prof.name;
         document.getElementById('ob-name').value = prof.name || '';
