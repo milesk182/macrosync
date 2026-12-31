@@ -1,4 +1,4 @@
-# MacroSync — Macro & Calorie Tracker PWA
+# MacroSync - Macro & Calorie Tracker PWA
 
 A fast, private, mobile-first Progressive Web App (PWA) for tracking daily calories, macros, weight progression, custom recipes, and meals — built as a single zero-build `index.html` hosted on GitHub Pages.
 
