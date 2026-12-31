@@ -834,7 +834,7 @@
           </div>
 
           <div class="grid grid-cols-5 gap-2">
-            <input id="scale-amount" type="number" step="any" min="0" oninput="updateScaleCalc()" class="col-span-2 bg-surface-900 border border-zinc-700 rounded-xl px-3 py-2 text-sm text-white font-bold focus:outline-none focus:border-emerald-500" />
+            <input id="scale-amount" type="number" step="any" min="0" placeholder="Enter amount" oninput="updateScaleCalc()" class="col-span-2 bg-surface-900 border border-zinc-700 rounded-xl px-3 py-2 text-sm text-white font-bold focus:outline-none focus:border-emerald-500" />
             <select id="scale-mode" onchange="onScaleModeChange()" class="col-span-3 bg-surface-900 border border-zinc-700 rounded-xl px-3 py-2 text-xs text-white font-semibold focus:outline-none focus:border-emerald-500">
               <option value="serv">Servings</option>
               <option value="g">Grams (g)</option>
@@ -858,7 +858,7 @@
           </div>
 
           <div id="scale-preview" class="grid grid-cols-4 gap-2 text-center bg-surface-900 rounded-xl p-2.5 text-xs"></div>
-          <button onclick="confirmLogFood()" class="w-full bg-emerald-500 hover:bg-emerald-400 text-zinc-950 font-extrabold py-2.5 rounded-xl text-sm">Add to Log</button>
+          <button id="scale-add-btn" onclick="confirmLogFood()" class="w-full bg-emerald-500 hover:bg-emerald-400 text-zinc-950 font-extrabold py-2.5 rounded-xl text-sm disabled:opacity-40 disabled:cursor-not-allowed transition-opacity">Add to Log</button>
         </div>
       </div>
     </div>
@@ -2535,17 +2535,9 @@
       document.getElementById('scale-base').textContent = `Base: ${describeFoodBase(f)} = ${fmtMacro(f.cal)} kcal (${fmtMacro(f.p)}P / ${fmtMacro(f.c)}C / ${fmtMacro(f.f)}F)`;
       renderScaleFavStar();
 
-      // Default to Servings (1) for recipes/portion items, or the item's native unit if g/mL
-      if (f.unit === 'g' || f.unit === 'ml') {
-        document.getElementById('scale-mode').value = f.unit;
-        document.getElementById('scale-amount').value = f.servingG;
-      } else if (!f.unit && !f.isRecipe && f.id && f.id.startsWith('f')) {
-        document.getElementById('scale-mode').value = 'g';
-        document.getElementById('scale-amount').value = f.servingG;
-      } else {
-        document.getElementById('scale-mode').value = 'serv';
-        document.getElementById('scale-amount').value = 1;
-      }
+      // Always default to 1 real serving so users never accidentally log 100g / 240mL
+      document.getElementById('scale-mode').value = 'serv';
+      document.getElementById('scale-amount').value = 1;
       updateScaleCalc();
     }
 
@@ -2553,10 +2545,12 @@
       if (!selectedFood) return;
       const mode = document.getElementById('scale-mode').value;
       const amtEl = document.getElementById('scale-amount');
-      if (mode === 'serv') amtEl.value = 1;
-      else if (mode === 'g' || mode === 'ml') amtEl.value = selectedFood.servingG || 100;
-      else if (mode === 'kcal') amtEl.value = Math.round(selectedFood.cal || 100);
-      else amtEl.value = 1;
+      if (mode === 'serv') {
+        amtEl.value = 1;
+      } else {
+        amtEl.value = '';
+        amtEl.placeholder = 'Enter amount';
+      }
       updateScaleCalc();
     }
 
@@ -2610,9 +2604,24 @@
     }
 
     function updateScaleCalc() {
+      const amtEl = document.getElementById('scale-amount');
+      const addBtn = document.getElementById('scale-add-btn');
+      const rawVal = amtEl ? parseFloat(amtEl.value) : NaN;
+      const isValid = Number.isFinite(rawVal) && rawVal > 0;
+      if (addBtn) addBtn.disabled = !isValid;
+
       const s = getScaledValues();
       if (!s) return;
-      document.getElementById('scale-preview').innerHTML = `
+      const previewEl = document.getElementById('scale-preview');
+      if (!isValid) {
+        previewEl.innerHTML = `
+          <div><div class="text-zinc-500 font-bold">—</div><div class="text-zinc-500">kcal</div></div>
+          <div><div class="text-zinc-500 font-bold">—</div><div class="text-zinc-500">Protein</div></div>
+          <div><div class="text-zinc-500 font-bold">—</div><div class="text-zinc-500">Carbs</div></div>
+          <div><div class="text-zinc-500 font-bold">—</div><div class="text-zinc-500">Fat</div></div>`;
+        return;
+      }
+      previewEl.innerHTML = `
         <div><div class="text-white font-bold">${Math.round(s.cal)}</div><div class="text-zinc-500 truncate" title="${s.portionText}">kcal (${s.portionText})</div></div>
         <div><div class="text-blue-400 font-bold">${s.p.toFixed(1)}g</div><div class="text-zinc-500">Protein</div></div>
         <div><div class="text-amber-400 font-bold">${s.c.toFixed(1)}g</div><div class="text-zinc-500">Carbs</div></div>
@@ -2620,6 +2629,8 @@
     }
 
     function confirmLogFood() {
+      const rawVal = parseFloat(document.getElementById('scale-amount').value);
+      if (!Number.isFinite(rawVal) || rawVal <= 0) return;
       const s = getScaledValues();
       if (!s || !selectedFood) return;
       const id = state.activeProfileId;
@@ -2733,20 +2744,79 @@
         const res = await fetch(`https://world.openfoodfacts.org/api/v2/product/${encodeURIComponent(clean)}.json`);
         const data = await res.json();
         if (data.status === 1 && data.product && data.product.nutriments) {
-          const n = data.product.nutriments;
+          const pObj = data.product;
+          const n = pObj.nutriments;
+
+          // Parse real serving size in grams/mL from Open Food Facts
+          let parsedServingG = null;
+          const rawQty = Number(pObj.serving_quantity);
+          if (Number.isFinite(rawQty) && rawQty > 0) {
+            parsedServingG = rawQty;
+          } else if (typeof pObj.serving_size === 'string' && pObj.serving_size.trim()) {
+            const matchG = pObj.serving_size.match(/(\d+(?:\.\d+)?)\s*(g|ml|mL|G|ML)\b/);
+            if (matchG) {
+              const val = parseFloat(matchG[1]);
+              if (Number.isFinite(val) && val > 0) parsedServingG = val;
+            }
+          }
+
+          const hasServingNutriments =
+            Number.isFinite(Number(n['energy-kcal_serving'])) &&
+            Number(n['energy-kcal_serving']) >= 0 &&
+            (n['energy-kcal_serving'] !== '' && n['energy-kcal_serving'] !== null && n['energy-kcal_serving'] !== undefined);
+
+          let servingG = parsedServingG || 100;
+          let cal, p, c, f;
+          let portionLabel;
+          let hasExplicitWeight = Boolean(parsedServingG);
+
+          if (hasServingNutriments) {
+            cal = Math.round(Number(n['energy-kcal_serving']) || 0);
+            p = fmtMacro(n['proteins_serving'] || 0);
+            c = fmtMacro(n['carbohydrates_serving'] || 0);
+            f = fmtMacro(n['fat_serving'] || 0);
+            portionLabel = (pObj.serving_size && pObj.serving_size.trim())
+              ? pObj.serving_size.trim()
+              : `${fmtMacro(servingG)}g`;
+          } else if (parsedServingG) {
+            const mult = parsedServingG / 100;
+            cal = Math.round((Number(n['energy-kcal_100g']) || 0) * mult);
+            p = fmtMacro((Number(n['proteins_100g']) || 0) * mult);
+            c = fmtMacro((Number(n['carbohydrates_100g']) || 0) * mult);
+            f = fmtMacro((Number(n['fat_100g']) || 0) * mult);
+            portionLabel = (pObj.serving_size && pObj.serving_size.trim())
+              ? pObj.serving_size.trim()
+              : `${fmtMacro(servingG)}g`;
+          } else {
+            servingG = 100;
+            cal = Math.round(Number(n['energy-kcal_100g']) || 0);
+            p = fmtMacro(n['proteins_100g'] || 0);
+            c = fmtMacro(n['carbohydrates_100g'] || 0);
+            f = fmtMacro(n['fat_100g'] || 0);
+            portionLabel = '100g';
+            hasExplicitWeight = true;
+          }
+
+          servingG = Math.max(1, fmtMacro(servingG));
           const food = {
             id: 'bc_' + clean,
-            name: data.product.product_name || `Barcode ${clean}`,
+            name: pObj.product_name || `Barcode ${clean}`,
             meal: targetMeal,
-            servingG: 100,
-            cal: Math.round(n['energy-kcal_100g'] || 0),
-            p: Math.round((n['proteins_100g'] || 0) * 10) / 10,
-            c: Math.round((n['carbohydrates_100g'] || 0) * 10) / 10,
-            f: Math.round((n['fat_100g'] || 0) * 10) / 10
+            servingG,
+            unit: 'serving',
+            unitQty: 1,
+            portionLabel,
+            hasExplicitWeight,
+            cal, p, c, f
           };
-          status.textContent = `Found: ${food.name} (per 100g)`;
-          if (!state.foods.some(x => x.id === food.id)) {
+          status.textContent = `Found: ${food.name} (${portionLabel} • ${cal} kcal)`;
+          const existingIdx = state.foods.findIndex(x => x.id === food.id);
+          if (existingIdx === -1) {
             state.foods.unshift(food);
+            saveState();
+          } else if (!state.foods[existingIdx].portionLabel && parsedServingG) {
+            // Upgrade previously cached 100g barcode entry to its real serving size
+            state.foods[existingIdx] = { ...state.foods[existingIdx], ...food };
             saveState();
           }
           selectFood(food);
