@@ -617,7 +617,7 @@
         <div>
           <label class="block text-[11px] text-zinc-400 mb-1">API Key</label>
           <div class="flex flex-wrap sm:flex-nowrap gap-2">
-            <input id="goals-ai-key" type="password" autocomplete="off" placeholder="Paste your API key here..." class="flex-1 min-w-[180px] bg-surface-850 border border-zinc-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-emerald-500" />
+            <input id="goals-ai-key" type="password" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Paste your API key here..." class="flex-1 min-w-[180px] bg-surface-850 border border-zinc-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-emerald-500" />
             <button type="button" onclick="saveAiSettingsFromGoals()" class="bg-emerald-500 hover:bg-emerald-400 text-zinc-950 font-bold text-xs px-4 py-2 rounded-xl whitespace-nowrap">Save Key</button>
             <button type="button" id="goals-ai-test-btn" onclick="testAiConnection('goals')" class="bg-surface-850 hover:bg-surface-800 border border-zinc-700 text-zinc-200 font-semibold text-xs px-3 py-2 rounded-xl whitespace-nowrap">Test Key</button>
           </div>
@@ -908,7 +908,12 @@
 
         <!-- VIEW 3: BARCODE / QR SCANNER BOX -->
         <div id="scanner-wrap" class="hidden space-y-2.5">
-          <div id="reader" class="rounded-xl overflow-hidden bg-black"></div>
+          <div id="reader" class="rounded-xl overflow-hidden bg-black min-h-[180px]"></div>
+          <label class="w-full bg-surface-850 hover:bg-surface-800 border border-emerald-500/40 text-emerald-400 font-bold py-2.5 px-3 rounded-xl text-xs flex items-center justify-center gap-2 cursor-pointer transition-colors">
+            <i data-lucide="camera" class="w-4 h-4"></i>
+            <span>Take Photo of Barcode (iOS Fallback)</span>
+            <input type="file" accept="image/*" capture="environment" onchange="scanBarcodeFromPhoto(event)" class="hidden" />
+          </label>
           <div class="flex gap-2">
             <input id="manual-barcode" type="text" placeholder="Or enter UPC/EAN barcode or QR code..." class="flex-1 bg-surface-850 border border-zinc-700 rounded-xl px-3 py-2 text-xs text-white" />
             <button onclick="lookupBarcode(document.getElementById('manual-barcode').value)" class="bg-emerald-500 text-zinc-950 font-bold text-xs px-3 rounded-xl">Lookup</button>
@@ -1022,7 +1027,7 @@
             <input id="sm-ai-model" type="text" placeholder="Model name" class="bg-surface-900 border border-zinc-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-emerald-500" />
           </div>
           <div class="flex flex-wrap sm:flex-nowrap gap-2">
-            <input id="sm-ai-key" type="password" autocomplete="off" placeholder="Paste API key (stays in browser)..." class="flex-1 min-w-[160px] bg-surface-900 border border-zinc-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-emerald-500" />
+            <input id="sm-ai-key" type="password" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Paste API key (stays in browser)..." class="flex-1 min-w-[160px] bg-surface-900 border border-zinc-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-emerald-500" />
             <button type="button" onclick="saveAiSettingsFromModal()" class="bg-emerald-500 hover:bg-emerald-400 text-zinc-950 font-bold text-xs px-3.5 py-2 rounded-xl whitespace-nowrap">Save</button>
             <button type="button" id="sm-ai-test-btn" onclick="testAiConnection('modal')" class="bg-surface-900 hover:bg-surface-800 border border-zinc-700 text-zinc-200 font-semibold text-xs px-3 py-2 rounded-xl whitespace-nowrap">Test</button>
           </div>
@@ -1038,7 +1043,7 @@
         <!-- STEP 1: LIVE CAMERA VIEW -->
         <div id="sm-camera-step" class="space-y-3">
           <div class="relative rounded-2xl overflow-hidden bg-black border border-zinc-800 aspect-[4/3] flex items-center justify-center">
-            <video id="meal-cam-video" autoplay playsinline muted class="w-full h-full object-cover"></video>
+            <video id="meal-cam-video" autoplay playsinline webkit-playsinline muted class="w-full h-full object-cover"></video>
             <div id="sm-cam-placeholder" class="hidden absolute inset-0 flex flex-col items-center justify-center text-center px-6 text-zinc-400 space-y-2 bg-surface-950/90">
               <i data-lucide="camera-off" class="w-8 h-8 text-zinc-500"></i>
               <p id="sm-cam-status" class="text-xs">Starting camera...</p>
@@ -2761,46 +2766,115 @@
       ].filter(v => v !== undefined);
     }
 
+    let isScannerStarting = false;
+    let isScannerRunning = false;
+
     function toggleScanner() {
       if (currentLogMode === 'scan' && !document.getElementById('scanner-wrap').classList.contains('hidden')) {
         switchLogMode('search');
         return;
       }
       switchLogMode('scan');
+      const statusEl = document.getElementById('scanner-status');
       const fileNotice = document.getElementById('scanner-file-notice');
       const isFileProtocol = window.location.protocol === 'file:';
       if (fileNotice) fileNotice.classList.toggle('hidden', !isFileProtocol);
       if (isFileProtocol) {
-        document.getElementById('scanner-status').textContent = 'Opened via file:// — use HTTPS or http://localhost for live camera, or enter code manually.';
+        statusEl.textContent = 'Opened via file:// — use HTTPS or http://localhost for live camera, or enter code manually.';
         document.getElementById('manual-barcode').focus();
         return;
       }
-      document.getElementById('scanner-status').textContent = 'Starting QR / barcode camera...';
+      if (isScannerStarting || isScannerRunning) return;
+      if (typeof Html5Qrcode === 'undefined') {
+        statusEl.textContent = 'Scanner library failed to load. Use "Take Photo of Barcode" or type the code below.';
+        return;
+      }
+
+      isScannerStarting = true;
+      statusEl.textContent = 'Starting QR / barcode camera...';
+
+      // Safety timeout so iOS standalone PWA never hangs silently
+      const startTimeout = setTimeout(() => {
+        if (isScannerStarting && !isScannerRunning) {
+          statusEl.textContent = 'Camera taking too long? Tap "Take Photo of Barcode" above or enter the code below.';
+        }
+      }, 4500);
+
       try {
         const formats = getSupportedScanFormats();
-        html5Qr = formats && formats.length
+        const instance = formats && formats.length
           ? new Html5Qrcode('reader', { formatsToSupport: formats })
           : new Html5Qrcode('reader');
-        html5Qr.start(
+        html5Qr = instance;
+
+        instance.start(
           { facingMode: 'environment' },
-          { fps: 10, qrbox: { width: 240, height: 160 } },
+          { fps: 10, qrbox: { width: 230, height: 150 }, disableFlip: false },
           decodedText => {
             stopScanner();
             lookupBarcode(decodedText);
           },
           () => {}
-        ).catch(() => {
-          document.getElementById('scanner-status').textContent = 'Camera unavailable (use HTTPS / localhost or type barcode/QR value below).';
+        ).then(() => {
+          clearTimeout(startTimeout);
+          isScannerStarting = false;
+          // If user closed modal while camera was starting, stop cleanly immediately
+          if (html5Qr !== instance || document.getElementById('log-modal').classList.contains('hidden')) {
+            instance.stop().catch(() => {});
+            isScannerRunning = false;
+            return;
+          }
+          isScannerRunning = true;
+          statusEl.textContent = 'Point camera at barcode or QR code...';
+        }).catch(() => {
+          clearTimeout(startTimeout);
+          isScannerStarting = false;
+          isScannerRunning = false;
+          html5Qr = null;
+          statusEl.textContent = 'Live camera blocked on this device — tap "Take Photo of Barcode" above or type the code below.';
         });
       } catch {
-        document.getElementById('scanner-status').textContent = 'Enter barcode or QR value manually below.';
+        clearTimeout(startTimeout);
+        isScannerStarting = false;
+        isScannerRunning = false;
+        html5Qr = null;
+        statusEl.textContent = 'Use "Take Photo of Barcode" above or enter the code manually.';
       }
     }
 
     function stopScanner() {
-      if (html5Qr) {
-        html5Qr.stop().catch(() => {});
-        html5Qr = null;
+      const instance = html5Qr;
+      html5Qr = null;
+      isScannerStarting = false;
+      if (instance && isScannerRunning) {
+        isScannerRunning = false;
+        instance.stop().then(() => {
+          try { instance.clear(); } catch {}
+        }).catch(() => {});
+      } else {
+        isScannerRunning = false;
+      }
+    }
+
+    async function scanBarcodeFromPhoto(e) {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      const statusEl = document.getElementById('scanner-status');
+      statusEl.textContent = 'Reading barcode from photo...';
+      stopScanner();
+      try {
+        if (typeof Html5Qrcode === 'undefined') throw new Error('Scanner unavailable');
+        const formats = getSupportedScanFormats();
+        const fileScanner = formats && formats.length
+          ? new Html5Qrcode('reader', { formatsToSupport: formats })
+          : new Html5Qrcode('reader');
+        const decodedText = await fileScanner.scanFile(file, false);
+        try { fileScanner.clear(); } catch {}
+        lookupBarcode(decodedText);
+      } catch {
+        statusEl.textContent = 'Could not read barcode from photo. Try a closer, clearer shot or type the numbers below.';
+      } finally {
+        e.target.value = '';
       }
     }
 
@@ -2961,10 +3035,11 @@
     }
 
     function saveAiSettings(settings) {
+      const cleanKey = (settings.apiKey || '').replace(/\s+/g, '');
       localStorage.setItem(AI_SETTINGS_KEY, JSON.stringify({
         provider: settings.provider,
         model: (settings.model || '').trim() || AI_DEFAULT_MODELS[settings.provider],
-        apiKey: (settings.apiKey || '').trim()
+        apiKey: cleanKey
       }));
       syncAiSettingsUI();
     }
@@ -3058,7 +3133,8 @@
 
       const provider = provEl.value;
       const model = modelEl.value.trim() || AI_DEFAULT_MODELS[provider];
-      const apiKey = keyEl.value.trim();
+      const apiKey = keyEl.value.replace(/\s+/g, '');
+      keyEl.value = apiKey;
 
       resEl.classList.remove('hidden');
       if (!apiKey) {
