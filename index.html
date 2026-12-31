@@ -57,12 +57,12 @@
       </div>
     </div>
 
-    <!-- Desktop Nav -->
-    <nav class="hidden md:flex max-w-3xl mx-auto mt-3 gap-2">
-      <button data-tab="today" onclick="switchTab('today')" class="nav-btn-desktop px-3 py-1.5 rounded-lg text-sm font-medium transition-colors">Today</button>
-      <button data-tab="library" onclick="switchTab('library')" class="nav-btn-desktop px-3 py-1.5 rounded-lg text-sm font-medium transition-colors">Library & Recipes</button>
-      <button id="nav-desktop-habits" data-tab="habits" onclick="switchTab('habits')" class="nav-btn-desktop hidden px-3 py-1.5 rounded-lg text-sm font-medium transition-colors">Daily Habits</button>
-      <button data-tab="goals" onclick="switchTab('goals')" class="nav-btn-desktop px-3 py-1.5 rounded-lg text-sm font-medium transition-colors">Goals & Backup</button>
+    <!-- Top Nav (Desktop & Mobile) -->
+    <nav class="flex max-w-3xl mx-auto mt-3 gap-1.5 overflow-x-auto pb-0.5">
+      <button data-tab="today" onclick="switchTab('today')" class="nav-btn-desktop px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-colors whitespace-nowrap flex-shrink-0">Today</button>
+      <button data-tab="library" onclick="switchTab('library')" class="nav-btn-desktop px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-colors whitespace-nowrap flex-shrink-0">Library & Recipes</button>
+      <button id="nav-desktop-habits" data-tab="habits" onclick="switchTab('habits')" class="nav-btn-desktop hidden px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-colors whitespace-nowrap flex-shrink-0">Daily Habits</button>
+      <button data-tab="goals" onclick="switchTab('goals')" class="nav-btn-desktop px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-colors whitespace-nowrap flex-shrink-0">Goals & Backup</button>
     </nav>
   </header>
 
@@ -550,25 +550,19 @@
     </section>
   </main>
 
-  <!-- FLOATING ACTION BUTTONS: SCAN MEAL + LOG FOOD -->
-  <div id="fab-actions" class="hidden fixed bottom-20 md:bottom-8 right-4 sm:right-8 z-30 flex items-center gap-2">
-    <button id="fab-scan-meal" onclick="openScanMealModal()" class="bg-surface-900/95 hover:bg-surface-800 border border-emerald-500/50 text-emerald-400 font-extrabold px-4 py-3 rounded-full shadow-lg flex items-center gap-2 text-sm backdrop-blur transition-colors">
-      <i data-lucide="camera" class="w-5 h-5"></i>
-      <span>Scan Meal</span>
-    </button>
-    <button id="fab-log-food" onclick="openLogModal('Breakfast')" class="bg-gradient-to-r from-emerald-500 to-lime-500 hover:from-emerald-400 hover:to-lime-400 text-zinc-950 font-extrabold px-5 py-3 rounded-full shadow-lg shadow-emerald-500/20 flex items-center gap-2 text-sm">
-      <i data-lucide="plus" class="w-5 h-5"></i>
-      <span>Log Food</span>
-    </button>
+  <!-- FIXED BOTTOM ACTION BAR (TODAY SCREEN ONLY): SCAN MEAL + LOG FOOD -->
+  <div id="fab-actions" class="hidden fixed bottom-0 left-0 right-0 z-30 bg-surface-950/95 backdrop-blur border-t border-zinc-800 px-4 pt-2.5" style="padding-bottom: max(0.625rem, env(safe-area-inset-bottom));">
+    <div class="max-w-3xl mx-auto grid grid-cols-2 gap-2.5">
+      <button id="fab-scan-meal" onclick="openScanMealModal()" class="w-full bg-surface-900 hover:bg-surface-800 border border-emerald-500/50 text-emerald-400 font-extrabold py-3 px-4 rounded-xl flex items-center justify-center gap-2 text-sm transition-colors">
+        <i data-lucide="camera" class="w-5 h-5"></i>
+        <span>Scan Meal</span>
+      </button>
+      <button id="fab-log-food" onclick="openLogModal('Breakfast')" class="w-full bg-gradient-to-r from-emerald-500 to-lime-500 hover:from-emerald-400 hover:to-lime-400 text-zinc-950 font-extrabold py-3 px-4 rounded-xl shadow-lg shadow-emerald-500/20 flex items-center justify-center gap-2 text-sm transition-colors">
+        <i data-lucide="plus" class="w-5 h-5"></i>
+        <span>Log Food</span>
+      </button>
+    </div>
   </div>
-
-  <!-- MOBILE BOTTOM NAV -->
-  <nav class="md:hidden fixed bottom-0 left-0 right-0 z-30 bg-surface-950/95 backdrop-blur border-t border-zinc-800 px-2 py-2 flex justify-around">
-    <button data-tab="today" onclick="switchTab('today')" class="nav-btn-mobile flex flex-col items-center gap-1 text-[11px] font-medium"><i data-lucide="layout-dashboard" class="w-5 h-5"></i><span>Today</span></button>
-    <button data-tab="library" onclick="switchTab('library')" class="nav-btn-mobile flex flex-col items-center gap-1 text-[11px] font-medium"><i data-lucide="book-open" class="w-5 h-5"></i><span>Library & Recipes</span></button>
-    <button id="nav-mobile-habits" data-tab="habits" onclick="switchTab('habits')" class="nav-btn-mobile hidden flex flex-col items-center gap-1 text-[11px] font-medium"><i data-lucide="check-square" class="w-5 h-5"></i><span>Daily Habits</span></button>
-    <button data-tab="goals" onclick="switchTab('goals')" class="nav-btn-mobile flex flex-col items-center gap-1 text-[11px] font-medium"><i data-lucide="target" class="w-5 h-5"></i><span>Goals & Backup</span></button>
-  </nav>
 
   <!-- LOG FOOD MODAL (Built With Science+ Inspired UX) -->
   <div id="log-modal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
@@ -1368,7 +1362,6 @@
 
       // Show Habits nav only for Norma
       document.getElementById('nav-desktop-habits').classList.toggle('hidden', !isNorma);
-      document.getElementById('nav-mobile-habits').classList.toggle('hidden', !isNorma);
       const showOb = (tab === 'today' && !prof.onboarded);
       document.getElementById('tab-onboarding').classList.toggle('hidden', !showOb);
       document.getElementById('tab-today').classList.toggle('hidden', tab !== 'today' || showOb);
@@ -1380,12 +1373,7 @@
       document.querySelectorAll('.nav-btn-desktop').forEach(btn => {
         const active = btn.dataset.tab === tab;
         const hiddenCls = (btn.id === 'nav-desktop-habits' && !isNorma) ? 'hidden ' : '';
-        btn.className = `${hiddenCls}nav-btn-desktop px-3 py-1.5 rounded-lg text-sm font-medium transition-colors ${active ? 'bg-surface-800 text-emerald-400' : 'text-zinc-400 hover:text-white'}`;
-      });
-      document.querySelectorAll('.nav-btn-mobile').forEach(btn => {
-        const active = btn.dataset.tab === tab;
-        const hiddenCls = (btn.id === 'nav-mobile-habits' && !isNorma) ? 'hidden ' : '';
-        btn.className = `${hiddenCls}nav-btn-mobile flex flex-col items-center gap-1 text-[11px] font-medium ${active ? 'text-emerald-400' : 'text-zinc-400'}`;
+        btn.className = `${hiddenCls}nav-btn-desktop px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-colors whitespace-nowrap flex-shrink-0 ${active ? 'bg-surface-800 text-emerald-400' : 'text-zinc-400 hover:text-white'}`;
       });
 
       if (showOb) {
