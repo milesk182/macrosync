@@ -117,8 +117,9 @@
   <script>
     (function () {
       try {
-        var savedTheme = localStorage.getItem('macrosync_theme_v1') || 'dark';
-        var isDark = savedTheme !== 'light';
+        var savedTheme = localStorage.getItem('macrosync_theme_v1') || 'auto';
+        var hour = new Date().getHours();
+        var isDark = savedTheme === 'auto' ? (hour < 7 || hour >= 17) : (savedTheme !== 'light');
         document.documentElement.classList.toggle('dark', isDark);
         var meta = document.querySelector('meta[name="theme-color"]');
         if (meta) meta.setAttribute('content', isDark ? '#09090b' : '#f4f4f5');
@@ -3837,33 +3838,64 @@
       lucide.createIcons();
     }
 
-    // ==================== DARK / LIGHT THEME TOGGLE ====================
+    // ==================== AUTO / DARK / LIGHT THEME TOGGLE ====================
     const THEME_KEY = 'macrosync_theme_v1';
 
-    function applyTheme(theme) {
-      const isDark = theme !== 'light';
+    function getScheduledIsDark() {
+      const hour = new Date().getHours();
+      // Light: 7:00 AM - 4:59 PM | Dark: 5:00 PM - 6:59 AM
+      return hour < 7 || hour >= 17;
+    }
+
+    function applyTheme(mode) {
+      const activeMode = (mode === 'light' || mode === 'dark' || mode === 'auto') ? mode : 'auto';
+      const isDark = activeMode === 'auto' ? getScheduledIsDark() : (activeMode !== 'light');
       document.documentElement.classList.toggle('dark', isDark);
       const meta = document.querySelector('meta[name="theme-color"]');
       if (meta) meta.setAttribute('content', isDark ? '#09090b' : '#f4f4f5');
       const btn = document.getElementById('btn-theme-toggle');
       if (btn) {
-        btn.innerHTML = isDark
-          ? '<i data-lucide="sun" class="w-4 h-4"></i>'
-          : '<i data-lucide="moon" class="w-4 h-4"></i>';
-        btn.title = isDark ? 'Switch to Light Mode' : 'Switch to Dark Mode';
+        if (activeMode === 'auto') {
+          btn.innerHTML = `<i data-lucide="${isDark ? 'moon' : 'sun'}" class="w-4 h-4"></i><span class="absolute -bottom-0.5 -right-0.5 text-[8px] font-black leading-none bg-emerald-500 text-zinc-950 rounded-full w-3.5 h-3.5 flex items-center justify-center">A</span>`;
+          btn.title = `Auto Mode (${isDark ? 'Dark' : 'Light'} now — Light 7 AM, Dark 5 PM). Tap for Light.`;
+        } else {
+          btn.innerHTML = activeMode === 'dark'
+            ? '<i data-lucide="moon" class="w-4 h-4"></i>'
+            : '<i data-lucide="sun" class="w-4 h-4"></i>';
+          btn.title = activeMode === 'light' ? 'Light Mode (tap for Dark)' : 'Dark Mode (tap for Auto)';
+        }
+        btn.classList.add('relative');
         btn.setAttribute('aria-label', btn.title);
       }
       if (typeof lucide !== 'undefined' && lucide.createIcons) lucide.createIcons();
     }
 
     function toggleTheme() {
-      const next = document.documentElement.classList.contains('dark') ? 'light' : 'dark';
+      const cur = localStorage.getItem(THEME_KEY) || 'auto';
+      const next = cur === 'auto' ? 'light' : (cur === 'light' ? 'dark' : 'auto');
       localStorage.setItem(THEME_KEY, next);
       applyTheme(next);
+      showToast(
+        next === 'auto'
+          ? 'Auto theme: Light 7 AM • Dark 5 PM'
+          : (next === 'light' ? 'Light mode (manual)' : 'Dark mode (manual)')
+      );
     }
 
+    // Keep Auto theme synced across 7:00 AM / 5:00 PM transitions
+    setInterval(() => {
+      if ((localStorage.getItem(THEME_KEY) || 'auto') === 'auto') {
+        applyTheme('auto');
+      }
+    }, 60000);
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden && (localStorage.getItem(THEME_KEY) || 'auto') === 'auto') {
+        applyTheme('auto');
+      }
+    });
+
     function renderAll() {
-      applyTheme(localStorage.getItem(THEME_KEY) || 'dark');
+      applyTheme(localStorage.getItem(THEME_KEY) || 'auto');
       renderProfileSwitcher();
       updateAddHomeButtonVisibility();
       switchTab(currentTab);
