@@ -30,7 +30,101 @@
     input, select { font-size: 16px !important; }
     .ring-transition { transition: stroke-dashoffset 0.5s ease; }
     .bar-transition { transition: width 0.4s ease; }
+
+    /* ===== LIGHT MODE OVERRIDES (default is dark) ===== */
+    html:not(.dark) body { background: #f4f4f5; color: #18181b; }
+    html:not(.dark) header,
+    html:not(.dark) #fab-actions {
+      background: rgba(255, 255, 255, 0.94) !important;
+      border-color: #e4e4e7 !important;
+    }
+    html:not(.dark) .bg-surface-950,
+    html:not(.dark) .bg-surface-950\/90,
+    html:not(.dark) .bg-surface-950\/95 { background-color: rgba(255, 255, 255, 0.94) !important; }
+    html:not(.dark) .bg-surface-900 {
+      background-color: #ffffff !important;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05), 0 1px 2px rgba(0, 0, 0, 0.03);
+    }
+    html:not(.dark) .bg-surface-900\/95 { background-color: rgba(255, 255, 255, 0.96) !important; }
+    html:not(.dark) .bg-surface-850,
+    html:not(.dark) .bg-surface-850\/80,
+    html:not(.dark) .bg-surface-850\/70,
+    html:not(.dark) .bg-surface-850\/60,
+    html:not(.dark) .bg-surface-850\/50 { background-color: #f4f4f5 !important; }
+    html:not(.dark) .bg-surface-800 { background-color: #e4e4e7 !important; }
+    html:not(.dark) .bg-zinc-900 { background-color: #f4f4f5 !important; }
+    html:not(.dark) .bg-zinc-800 { background-color: #e4e4e7 !important; }
+    html:not(.dark) .hover\:bg-surface-850:hover { background-color: #e4e4e7 !important; }
+    html:not(.dark) .hover\:bg-surface-800:hover { background-color: #e4e4e7 !important; }
+    html:not(.dark) .hover\:bg-zinc-700:hover { background-color: #d4d4d8 !important; }
+
+    /* Borders & dividers */
+    html:not(.dark) .border-zinc-800,
+    html:not(.dark) .border-zinc-800\/80,
+    html:not(.dark) .border-zinc-800\/70,
+    html:not(.dark) .border-zinc-700,
+    html:not(.dark) .border-zinc-700\/80,
+    html:not(.dark) .border-zinc-600 { border-color: #e4e4e7 !important; }
+    html:not(.dark) .divide-zinc-800\/80 > :not([hidden]) ~ :not([hidden]),
+    html:not(.dark) .divide-zinc-800\/70 > :not([hidden]) ~ :not([hidden]) { border-color: #e4e4e7 !important; }
+
+    /* Typography */
+    html:not(.dark) .text-white { color: #18181b !important; }
+    html:not(.dark) .text-zinc-200 { color: #27272a !important; }
+    html:not(.dark) .text-zinc-300 { color: #3f3f46 !important; }
+    html:not(.dark) .text-zinc-400 { color: #52525b !important; }
+    html:not(.dark) .text-zinc-500 { color: #71717a !important; }
+    html:not(.dark) .hover\:text-white:hover { color: #09090b !important; }
+
+    /* Readable accent text on light backgrounds */
+    html:not(.dark) .text-emerald-400,
+    html:not(.dark) .text-emerald-300 { color: #059669 !important; }
+    html:not(.dark) .text-amber-300,
+    html:not(.dark) .text-amber-200 { color: #b45309 !important; }
+    html:not(.dark) .text-amber-100\/80 { color: #78350f !important; }
+    html:not(.dark) .text-emerald-100\/85 { color: #065f46 !important; }
+    html:not(.dark) .text-rose-400,
+    html:not(.dark) .text-rose-300 { color: #e11d48 !important; }
+    html:not(.dark) .text-blue-400 { color: #2563eb !important; }
+
+    /* Form controls */
+    html:not(.dark) input:not([type="checkbox"]),
+    html:not(.dark) select,
+    html:not(.dark) textarea {
+      background-color: #ffffff !important;
+      color: #18181b !important;
+      border-color: #d4d4d8 !important;
+    }
+    html:not(.dark) input::placeholder,
+    html:not(.dark) textarea::placeholder { color: #a1a1aa !important; }
+
+    /* Toast */
+    html:not(.dark) #toast {
+      background-color: #18181b !important;
+      border-color: #27272a !important;
+      color: #ffffff !important;
+    }
+
+    /* SVG rings & chart tracks in light mode */
+    html:not(.dark) circle[stroke="#222228"] { stroke: #e4e4e7 !important; }
+    html:not(.dark) circle[stroke="#3f3f46"] { stroke: #cbd5e1 !important; }
+    html:not(.dark) #weight-chart-container line[stroke="#27272a"] { stroke: #e4e4e7 !important; }
+
+    /* Keep emerald/lime primary button contrast crisp */
+    html:not(.dark) .bg-emerald-500,
+    html:not(.dark) .bg-gradient-to-r.from-emerald-500.to-lime-500 { color: #09090b !important; }
   </style>
+  <script>
+    (function () {
+      try {
+        var savedTheme = localStorage.getItem('macrosync_theme_v1') || 'dark';
+        var isDark = savedTheme !== 'light';
+        document.documentElement.classList.toggle('dark', isDark);
+        var meta = document.querySelector('meta[name="theme-color"]');
+        if (meta) meta.setAttribute('content', isDark ? '#09090b' : '#f4f4f5');
+      } catch (e) {}
+    })();
+  </script>
 </head>
 <body class="min-h-screen flex flex-col font-sans antialiased">
 
@@ -53,6 +147,10 @@
             <path d="M12 11.5v5" />
             <path d="M9.5 14h5" />
           </svg>
+        </button>
+        <!-- Dark / Light Mode Toggle -->
+        <button id="btn-theme-toggle" type="button" onclick="toggleTheme()" class="flex-shrink-0 w-8 h-8 rounded-full bg-surface-850 hover:bg-surface-800 border border-zinc-700 hover:border-emerald-500/50 text-zinc-300 flex items-center justify-center transition-colors" title="Toggle Dark / Light Mode" aria-label="Toggle Dark / Light Mode">
+          <i data-lucide="sun" class="w-4 h-4"></i>
         </button>
       </div>
     </div>
@@ -3739,7 +3837,33 @@
       lucide.createIcons();
     }
 
+    // ==================== DARK / LIGHT THEME TOGGLE ====================
+    const THEME_KEY = 'macrosync_theme_v1';
+
+    function applyTheme(theme) {
+      const isDark = theme !== 'light';
+      document.documentElement.classList.toggle('dark', isDark);
+      const meta = document.querySelector('meta[name="theme-color"]');
+      if (meta) meta.setAttribute('content', isDark ? '#09090b' : '#f4f4f5');
+      const btn = document.getElementById('btn-theme-toggle');
+      if (btn) {
+        btn.innerHTML = isDark
+          ? '<i data-lucide="sun" class="w-4 h-4"></i>'
+          : '<i data-lucide="moon" class="w-4 h-4"></i>';
+        btn.title = isDark ? 'Switch to Light Mode' : 'Switch to Dark Mode';
+        btn.setAttribute('aria-label', btn.title);
+      }
+      if (typeof lucide !== 'undefined' && lucide.createIcons) lucide.createIcons();
+    }
+
+    function toggleTheme() {
+      const next = document.documentElement.classList.contains('dark') ? 'light' : 'dark';
+      localStorage.setItem(THEME_KEY, next);
+      applyTheme(next);
+    }
+
     function renderAll() {
+      applyTheme(localStorage.getItem(THEME_KEY) || 'dark');
       renderProfileSwitcher();
       updateAddHomeButtonVisibility();
       switchTab(currentTab);
