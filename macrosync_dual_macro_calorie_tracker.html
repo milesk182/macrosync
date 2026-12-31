@@ -60,9 +60,10 @@
     <!-- Top Nav (Desktop & Mobile) -->
     <nav class="flex max-w-3xl mx-auto mt-3 gap-1.5 overflow-x-auto pb-0.5">
       <button data-tab="today" onclick="switchTab('today')" class="nav-btn-desktop inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-colors whitespace-nowrap flex-shrink-0"><i data-lucide="layout-dashboard" class="w-4 h-4"></i><span>Today</span></button>
-      <button data-tab="library" onclick="switchTab('library')" class="nav-btn-desktop inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-colors whitespace-nowrap flex-shrink-0"><i data-lucide="book-open" class="w-4 h-4"></i><span>Library & Recipes</span></button>
+      <button data-tab="progress" onclick="switchTab('progress')" class="nav-btn-desktop inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-colors whitespace-nowrap flex-shrink-0"><i data-lucide="smile" class="w-4 h-4"></i><span>Progress</span></button>
+      <button data-tab="library" onclick="switchTab('library')" class="nav-btn-desktop inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-colors whitespace-nowrap flex-shrink-0"><i data-lucide="utensils" class="w-4 h-4"></i><span>Library</span></button>
       <button id="nav-desktop-habits" data-tab="habits" onclick="switchTab('habits')" class="nav-btn-desktop hidden inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-colors whitespace-nowrap flex-shrink-0"><i data-lucide="check-square" class="w-4 h-4"></i><span>Daily Habits</span></button>
-      <button data-tab="goals" onclick="switchTab('goals')" class="nav-btn-desktop inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-colors whitespace-nowrap flex-shrink-0"><i data-lucide="target" class="w-4 h-4"></i><span>Goals & Backup</span></button>
+      <button data-tab="goals" onclick="switchTab('goals')" class="nav-btn-desktop inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-colors whitespace-nowrap flex-shrink-0"><i data-lucide="target" class="w-4 h-4"></i><span>Goals</span></button>
     </nav>
   </header>
 
@@ -327,7 +328,7 @@
                 <input id="cf-fav" type="checkbox" class="accent-amber-400 rounded" />
                 <span>★ Mark as Favorite</span>
               </label>
-              <input id="cf-servings" type="number" step="1" min="1" placeholder="Batch servings (if recipe)" class="w-44 bg-surface-850 border border-zinc-700 rounded-xl px-3 py-1.5 text-xs text-white focus:outline-none focus:border-emerald-500" />
+              <input id="cf-servings" type="number" step="1" min="1" placeholder="Total servings (optional)" title="Leave blank for a single item, or enter how many servings the whole batch makes." class="w-52 bg-surface-850 border border-zinc-700 rounded-xl px-3 py-1.5 text-xs text-white focus:outline-none focus:border-emerald-500" />
             </div>
             <button type="submit" class="w-full sm:w-auto bg-emerald-500 hover:bg-emerald-400 text-zinc-950 font-extrabold rounded-xl px-5 py-2.5 text-sm">Save to Library</button>
           </div>
@@ -546,6 +547,112 @@
             Delete This Custom Profile
           </button>
         </div>
+      </div>
+    </section>
+
+    <!-- TAB: PROGRESS (WEEKLY CONSISTENCY & WEIGHT GOAL RING) -->
+    <section id="tab-progress" class="hidden space-y-5">
+      <!-- Greeting & Consistency Bar -->
+      <div class="space-y-3">
+        <div class="flex items-end justify-between gap-2">
+          <div>
+            <h1 class="text-2xl font-extrabold text-white tracking-tight">Hey, <span id="prog-user-name" class="text-emerald-400">there</span>!</h1>
+            <p id="prog-week-subtitle" class="text-xs text-zinc-400 mt-0.5">This Week's Consistency</p>
+          </div>
+          <span id="prog-week-score" class="text-xs font-bold text-emerald-400 bg-emerald-500/10 border border-emerald-500/30 px-2.5 py-1 rounded-full">0 / 14 check-ins</span>
+        </div>
+        <div class="w-full h-2.5 bg-surface-850 rounded-full overflow-hidden border border-zinc-800/80">
+          <div id="prog-week-bar" class="bar-transition h-full bg-gradient-to-r from-emerald-500 to-lime-400 rounded-full" style="width:0%"></div>
+        </div>
+      </div>
+
+      <!-- Encouraging Milestone Banner -->
+      <div id="prog-banner" class="bg-emerald-500/10 border border-emerald-500/30 rounded-2xl px-4 py-3 flex items-center gap-3">
+        <div class="w-9 h-9 rounded-xl bg-emerald-500/20 flex items-center justify-center text-emerald-400 flex-shrink-0">
+          <i data-lucide="trophy" class="w-5 h-5"></i>
+        </div>
+        <div class="text-xs leading-relaxed">
+          <div id="prog-banner-title" class="font-bold text-emerald-300">Keep showing up!</div>
+          <div id="prog-banner-sub" class="text-zinc-300">Log meals and weigh-ins daily to track your momentum.</div>
+        </div>
+      </div>
+
+      <!-- Weight Progress Circular Ring Card -->
+      <div class="bg-surface-900 border border-zinc-800 rounded-3xl p-5 space-y-4">
+        <div class="flex items-center justify-between gap-2">
+          <h2 class="text-base font-bold text-white">Weight Progress</h2>
+          <button type="button" onclick="toggleTargetWeightEditor()" class="text-xs font-semibold text-emerald-400 hover:text-emerald-300 flex items-center gap-1">
+            <i data-lucide="target" class="w-3.5 h-3.5"></i>
+            <span>Set target weight</span>
+          </button>
+        </div>
+
+        <!-- Inline Target Weight Editor -->
+        <form id="prog-target-form" onsubmit="saveTargetWeight(event)" class="hidden bg-surface-850 border border-zinc-700 rounded-2xl p-3 flex flex-wrap sm:flex-nowrap items-center gap-2">
+          <input id="prog-target-input" type="number" step="0.1" min="50" max="600" placeholder="Target weight (lbs)" class="flex-1 min-w-[140px] bg-surface-900 border border-zinc-700 rounded-xl px-3 py-2 text-sm text-white font-semibold focus:outline-none focus:border-emerald-500" />
+          <button type="submit" class="bg-emerald-500 hover:bg-emerald-400 text-zinc-950 font-extrabold text-xs px-4 py-2 rounded-xl whitespace-nowrap">Save Target</button>
+          <button type="button" onclick="toggleTargetWeightEditor(false)" class="text-xs text-zinc-400 hover:text-white px-2 py-2">Cancel</button>
+        </form>
+
+        <div class="flex flex-col sm:flex-row items-center gap-6">
+          <!-- Circular Progress Ring with Dashed Inner Track -->
+          <div class="relative w-40 h-40 flex-shrink-0 flex items-center justify-center">
+            <svg class="w-full h-full -rotate-90" viewBox="0 0 140 140">
+              <defs>
+                <linearGradient id="progRingGrad" x1="0" y1="0" x2="1" y2="1">
+                  <stop offset="0%" stop-color="#10b981" />
+                  <stop offset="100%" stop-color="#a3e635" />
+                </linearGradient>
+              </defs>
+              <!-- Outer background track -->
+              <circle cx="70" cy="70" r="56" fill="none" stroke="#222228" stroke-width="10" stroke-linecap="round" />
+              <!-- Inner dashed ring (matches habitnu feel) -->
+              <circle cx="70" cy="70" r="45" fill="none" stroke="#3f3f46" stroke-width="1.5" stroke-dasharray="3 5" />
+              <!-- Progress arc -->
+              <circle id="prog-wt-ring" class="ring-transition" cx="70" cy="70" r="56" fill="none" stroke="url(#progRingGrad)" stroke-width="10" stroke-linecap="round" stroke-dasharray="351.86" stroke-dashoffset="351.86" />
+            </svg>
+            <div class="absolute inset-0 flex flex-col items-center justify-center text-center">
+              <span id="prog-wt-pct" class="text-3xl font-black text-white leading-none">0%</span>
+              <span id="prog-wt-pct-sub" class="text-[10px] text-zinc-400 mt-1 uppercase tracking-wider">to goal</span>
+            </div>
+          </div>
+
+          <!-- Weight Stats -->
+          <div class="flex-1 w-full grid grid-cols-2 sm:grid-cols-1 gap-3 text-center sm:text-left">
+            <div class="bg-surface-850/80 border border-zinc-800 rounded-2xl p-3">
+              <div class="text-[11px] text-zinc-400">Current Weight</div>
+              <div id="prog-wt-current" class="text-xl font-black text-white mt-0.5">—</div>
+            </div>
+            <div class="bg-surface-850/80 border border-zinc-800 rounded-2xl p-3">
+              <div class="text-[11px] text-zinc-400">Target Weight</div>
+              <div id="prog-wt-target" class="text-xl font-black text-emerald-400 mt-0.5">Not set</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="pt-2 border-t border-zinc-800/80 flex items-center justify-between text-xs text-zinc-400">
+          <span>Starting Weight: <strong id="prog-wt-start" class="text-white">—</strong></span>
+          <span id="prog-wt-delta" class="font-semibold text-zinc-300">—</span>
+        </div>
+      </div>
+
+      <!-- This Week's Progress Cards (#/7 Days) -->
+      <div class="space-y-3">
+        <div class="flex items-center justify-between">
+          <h2 class="text-base font-bold text-white">This Week's Progress</h2>
+          <button type="button" onclick="switchTab('goals')" class="text-xs font-semibold text-emerald-400 hover:underline">View graph &amp; targets</button>
+        </div>
+
+        <div id="prog-weekly-cards" class="space-y-2.5"></div>
+      </div>
+
+      <!-- 7-Day Visual Check-In Strip -->
+      <div class="bg-surface-900 border border-zinc-800 rounded-3xl p-4 space-y-3">
+        <div class="flex items-center justify-between text-xs">
+          <span class="font-bold text-white">Last 7 Days</span>
+          <span id="prog-total-entries" class="text-zinc-400">0 total meal entries</span>
+        </div>
+        <div id="prog-day-strip" class="grid grid-cols-7 gap-1.5 text-center"></div>
       </div>
     </section>
   </main>
@@ -851,6 +958,10 @@
               <input type="file" accept="image/*" capture="environment" onchange="handleMealPhotoUpload(event)" class="hidden" />
             </label>
           </div>
+          <button type="button" onclick="switchFromMealCamToBarcode()" class="w-full bg-surface-850 hover:bg-surface-800 border border-emerald-500/40 text-emerald-400 font-bold py-2.5 rounded-xl text-sm flex items-center justify-center gap-2 transition-colors">
+            <i data-lucide="qr-code" class="w-4 h-4"></i>
+            <span>Scan Barcode</span>
+          </button>
         </div>
 
         <!-- STEP 2: PHOTO PREVIEW + "WHAT ARE YOU EATING?" -->
@@ -1365,6 +1476,7 @@
       const showOb = (tab === 'today' && !prof.onboarded);
       document.getElementById('tab-onboarding').classList.toggle('hidden', !showOb);
       document.getElementById('tab-today').classList.toggle('hidden', tab !== 'today' || showOb);
+      document.getElementById('tab-progress').classList.toggle('hidden', tab !== 'progress');
       document.getElementById('tab-habits').classList.toggle('hidden', tab !== 'habits');
       document.getElementById('tab-library').classList.toggle('hidden', tab !== 'library');
       document.getElementById('tab-goals').classList.toggle('hidden', tab !== 'goals');
@@ -1382,6 +1494,7 @@
         document.getElementById('ob-sex').value = prof.sex || 'male';
       }
       if (tab === 'today' && prof.onboarded) renderDashboard();
+      if (tab === 'progress') renderProgress();
       if (tab === 'habits') renderHabits();
       if (tab === 'library') renderLibrary();
       if (tab === 'goals') populateGoals();
@@ -2895,6 +3008,13 @@
       document.getElementById('scan-meal-modal').classList.add('hidden');
     }
 
+    function switchFromMealCamToBarcode() {
+      const meal = document.getElementById('sm-meal').value || 'Breakfast';
+      closeScanMealModal();
+      openLogModal(meal);
+      toggleScanner();
+    }
+
     function showScanMealStep(step) {
       document.getElementById('sm-camera-step').classList.toggle('hidden', step !== 'camera');
       document.getElementById('sm-describe-step').classList.toggle('hidden', step !== 'describe');
@@ -3357,6 +3477,227 @@
           closeInstallModal();
         }
       } catch {}
+    }
+
+    // ==================== PROGRESS TAB (WEEKLY CONSISTENCY & WEIGHT RING) ====================
+    function getLast7DaysList() {
+      const days = [];
+      const base = new Date(getTodayStr() + 'T12:00:00');
+      for (let i = 6; i >= 0; i--) {
+        const d = new Date(base);
+        d.setDate(base.getDate() - i);
+        const iso = d.toISOString().slice(0, 10);
+        const shortLabel = d.toLocaleDateString('en-US', { weekday: 'short' }).slice(0, 1);
+        days.push({ iso, shortLabel, dayNum: d.getDate() });
+      }
+      return days;
+    }
+
+    function toggleTargetWeightEditor(forceOpen) {
+      const form = document.getElementById('prog-target-form');
+      if (!form) return;
+      const show = typeof forceOpen === 'boolean' ? forceOpen : form.classList.contains('hidden');
+      form.classList.toggle('hidden', !show);
+      if (show) {
+        const p = state.profiles[state.activeProfileId];
+        const inp = document.getElementById('prog-target-input');
+        inp.value = p.targetWeight || '';
+        setTimeout(() => inp.focus(), 30);
+      }
+    }
+
+    function saveTargetWeight(e) {
+      e.preventDefault();
+      const val = Math.round((parseFloat(document.getElementById('prog-target-input').value) || 0) * 10) / 10;
+      if (!val || val < 50) return;
+      state.profiles[state.activeProfileId].targetWeight = val;
+      saveState();
+      toggleTargetWeightEditor(false);
+      renderProgress();
+      showToast(`Target weight set to ${val} lbs`);
+    }
+
+    function quickJumpLogMeal() {
+      switchTab('today');
+      if (state.profiles[state.activeProfileId].onboarded) {
+        openLogModal('Breakfast');
+      }
+    }
+
+    function quickJumpLogWeight() {
+      switchTab('goals');
+      setTimeout(() => {
+        const inp = document.getElementById('wt-log-val');
+        if (inp) {
+          inp.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          inp.focus({ preventScroll: true });
+        }
+      }, 80);
+    }
+
+    function renderProgress() {
+      const id = state.activeProfileId;
+      const p = state.profiles[id];
+      const isNorma = id === 'norma' || (p.name || '').trim().toLowerCase() === 'norma';
+
+      document.getElementById('prog-user-name').textContent = p.name || 'there';
+
+      const days = getLast7DaysList();
+      const daySet = new Set(days.map(d => d.iso));
+      const userLogs = state.logs[id] || {};
+      const wtHist = Array.isArray(p.weightHistory) ? [...p.weightHistory].sort((a, b) => a.date.localeCompare(b.date)) : [];
+      const wtDateSet = new Set(wtHist.map(w => w.date));
+
+      let mealDays = 0;
+      let totalWeeklyEntries = 0;
+      let weightDays = 0;
+      let habitDays = 0;
+
+      days.forEach(d => {
+        const entries = userLogs[d.iso] || [];
+        if (entries.length > 0) {
+          mealDays++;
+          totalWeeklyEntries += entries.length;
+        }
+        if (wtDateSet.has(d.iso)) weightDays++;
+        if (isNorma) {
+          const dayMap = state.normaHabitLogs[d.iso] || {};
+          if (Object.values(dayMap).some(v => v > 0)) habitDays++;
+        }
+      });
+
+      const possible = isNorma ? 21 : 14;
+      const done = mealDays + weightDays + (isNorma ? habitDays : 0);
+      const weekPct = Math.min(100, Math.round((done / possible) * 100));
+
+      document.getElementById('prog-week-score').textContent = `${done} / ${possible} check-ins`;
+      document.getElementById('prog-week-bar').style.width = `${weekPct}%`;
+      document.getElementById('prog-total-entries').textContent = `${totalWeeklyEntries} meal ${totalWeeklyEntries === 1 ? 'entry' : 'entries'} this week`;
+
+      // Dynamic encouraging banner
+      const bTitle = document.getElementById('prog-banner-title');
+      const bSub = document.getElementById('prog-banner-sub');
+      if (mealDays === 7 && weightDays >= 5) {
+        bTitle.textContent = '🎉 Incredible consistency!';
+        bSub.textContent = `You logged meals all 7 days and stayed on top of your weigh-ins!`;
+      } else if (mealDays >= 4 || totalWeeklyEntries >= 8) {
+        bTitle.textContent = 'Nice momentum this week!';
+        bSub.textContent = `${mealDays}/7 meal days logged (${totalWeeklyEntries} entries) — keep going strong!`;
+      } else if (mealDays > 0 || weightDays > 0) {
+        bTitle.textContent = 'You’re off to a great start!';
+        bSub.textContent = 'Every logged meal and weigh-in builds a stronger habit.';
+      } else {
+        bTitle.textContent = 'Ready for a fresh week!';
+        bSub.textContent = 'Tap + on Meals or Weight below to record today’s check-in.';
+      }
+
+      // Weight Progress Circular Ring
+      const startW = wtHist.length ? wtHist[0].weight : (p.weight || null);
+      const curW = wtHist.length ? wtHist[wtHist.length - 1].weight : (p.weight || null);
+      const targetW = p.targetWeight || null;
+
+      document.getElementById('prog-wt-start').textContent = startW ? `${startW} lbs` : '—';
+      document.getElementById('prog-wt-current').textContent = curW ? `${curW} lbs` : '—';
+
+      let ringPct = 0;
+      let pctSub = 'to goal';
+      let targetText = 'Not set';
+      let deltaText = '—';
+
+      if (startW && curW) {
+        const diff = Math.round((curW - startW) * 10) / 10;
+        deltaText = diff === 0 ? 'No change yet' : `${diff > 0 ? '+' : ''}${diff} lbs total`;
+      }
+
+      if (startW && curW && targetW) {
+        const totalToGo = startW - targetW;
+        const doneSoFar = startW - curW;
+        if (Math.abs(totalToGo) > 0.05) {
+          ringPct = Math.max(0, Math.min(100, Math.round((doneSoFar / totalToGo) * 100)));
+        } else {
+          ringPct = 100;
+        }
+        const pctOfBody = Math.round((Math.abs(totalToGo) / startW) * 100);
+        targetText = `${targetW} lbs <span class="text-xs font-medium text-zinc-400">(${pctOfBody}%)</span>`;
+        pctSub = ringPct >= 100 ? 'goal hit!' : 'to goal';
+      } else if (startW && curW && startW !== curW) {
+        ringPct = Math.min(100, Math.round((Math.abs(curW - startW) / startW) * 100));
+        pctSub = curW < startW ? 'body wt lost' : 'body wt gained';
+      }
+
+      document.getElementById('prog-wt-target').innerHTML = targetText;
+      document.getElementById('prog-wt-delta').textContent = deltaText;
+      document.getElementById('prog-wt-pct').textContent = `${ringPct}%`;
+      document.getElementById('prog-wt-pct-sub').textContent = pctSub;
+
+      const circ = 351.86;
+      document.getElementById('prog-wt-ring').style.strokeDashoffset = circ * (1 - ringPct / 100);
+
+      // Weekly Progress Cards (#/7 Days)
+      const cards = [
+        {
+          icon: 'utensils',
+          title: 'Meals',
+          sub: `${mealDays}/7 Days • ${totalWeeklyEntries} entries`,
+          pct: Math.round((mealDays / 7) * 100),
+          onClick: 'quickJumpLogMeal()'
+        },
+        {
+          icon: 'scale',
+          title: 'Weight',
+          sub: `${weightDays}/7 Days`,
+          pct: Math.round((weightDays / 7) * 100),
+          onClick: 'quickJumpLogWeight()'
+        }
+      ];
+      if (isNorma) {
+        cards.push({
+          icon: 'check-square',
+          title: 'Daily Habits',
+          sub: `${habitDays}/7 Days`,
+          pct: Math.round((habitDays / 7) * 100),
+          onClick: "switchTab('habits')"
+        });
+      }
+
+      document.getElementById('prog-weekly-cards').innerHTML = cards.map(c => `
+        <div class="bg-surface-900 border border-zinc-800 rounded-2xl overflow-hidden">
+          <div class="p-4 flex items-center justify-between gap-3">
+            <div class="flex items-center gap-3 min-w-0">
+              <div class="w-10 h-10 rounded-xl bg-surface-850 border border-zinc-800 flex items-center justify-center text-emerald-400 flex-shrink-0">
+                <i data-lucide="${c.icon}" class="w-5 h-5"></i>
+              </div>
+              <div class="min-w-0">
+                <div class="text-sm font-bold text-white">${c.title}</div>
+                <div class="text-xs text-zinc-400">${c.sub}</div>
+              </div>
+            </div>
+            <button type="button" onclick="${c.onClick}" class="w-9 h-9 rounded-full border border-emerald-500/40 bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-400 flex items-center justify-center flex-shrink-0 transition-colors" title="Add ${c.title}">
+              <i data-lucide="plus" class="w-4 h-4"></i>
+            </button>
+          </div>
+          <div class="w-full h-1.5 bg-surface-850">
+            <div class="bar-transition h-full bg-gradient-to-r from-emerald-500 to-lime-400" style="width:${c.pct}%"></div>
+          </div>
+        </div>`).join('');
+
+      // 7-Day Visual Strip
+      document.getElementById('prog-day-strip').innerHTML = days.map(d => {
+        const hasMeal = (userLogs[d.iso] || []).length > 0;
+        const hasWt = wtDateSet.has(d.iso);
+        const isToday = d.iso === getTodayStr();
+        return `
+          <div class="rounded-xl p-2 border ${isToday ? 'bg-surface-850 border-emerald-500/50' : 'bg-surface-850/50 border-zinc-800/80'} space-y-1.5">
+            <div class="text-[10px] font-bold ${isToday ? 'text-emerald-400' : 'text-zinc-500'}">${d.shortLabel}</div>
+            <div class="text-[11px] font-semibold text-zinc-300 leading-none">${d.dayNum}</div>
+            <div class="flex items-center justify-center gap-1 pt-0.5">
+              <span class="w-2 h-2 rounded-full ${hasMeal ? 'bg-emerald-400' : 'bg-zinc-700'}" title="${hasMeal ? 'Meals logged' : 'No meals'}"></span>
+              <span class="w-2 h-2 rounded-full ${hasWt ? 'bg-sky-400' : 'bg-zinc-700'}" title="${hasWt ? 'Weight logged' : 'No weigh-in'}"></span>
+            </div>
+          </div>`;
+      }).join('');
+
+      lucide.createIcons();
     }
 
     function renderAll() {
