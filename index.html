@@ -1457,14 +1457,6 @@
       };
     }
 
-    function switchProfile(id) {
-      state.activeProfileId = id;
-      if (id !== 'norma' && currentTab === 'habits') currentTab = 'today';
-      saveState();
-      renderAll();
-      showToast(`Switched to ${state.profiles[id].name}`);
-    }
-
     function switchTab(tab) {
       const prof = state.profiles[state.activeProfileId];
       const isNorma = state.activeProfileId === 'norma' || (prof && (prof.name || '').trim().toLowerCase() === 'norma');
@@ -1499,29 +1491,6 @@
       if (tab === 'library') renderLibrary();
       if (tab === 'goals') populateGoals();
       lucide.createIcons();
-    }
-
-    function createNewProfile() {
-      const id = 'user_' + Date.now();
-      state.profiles[id] = {
-        name: 'New User',
-        onboarded: false,
-        age: null, sex: 'female',
-        heightFt: null, heightIn: null, weight: null,
-        activity: 1.55, goalDelta: 0,
-        targets: { cal: 0, p: 0, c: 0, f: 0 },
-        weightHistory: []
-      };
-      state.logs[id] = {};
-      state.activeProfileId = id;
-      currentTab = 'today';
-      saveState();
-      renderAll();
-      setTimeout(() => {
-        const el = document.getElementById('ob-name');
-        if (el) { el.value = ''; el.focus(); }
-      }, 40);
-      showToast('Created new profile — enter your name to begin');
     }
 
     function deleteActiveProfile() {
