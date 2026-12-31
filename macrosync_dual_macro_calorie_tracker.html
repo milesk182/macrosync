@@ -59,10 +59,10 @@
 
     <!-- Top Nav (Desktop & Mobile) -->
     <nav class="flex max-w-3xl mx-auto mt-3 gap-1.5 overflow-x-auto pb-0.5">
-      <button data-tab="today" onclick="switchTab('today')" class="nav-btn-desktop px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-colors whitespace-nowrap flex-shrink-0">Today</button>
-      <button data-tab="library" onclick="switchTab('library')" class="nav-btn-desktop px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-colors whitespace-nowrap flex-shrink-0">Library & Recipes</button>
-      <button id="nav-desktop-habits" data-tab="habits" onclick="switchTab('habits')" class="nav-btn-desktop hidden px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-colors whitespace-nowrap flex-shrink-0">Daily Habits</button>
-      <button data-tab="goals" onclick="switchTab('goals')" class="nav-btn-desktop px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-colors whitespace-nowrap flex-shrink-0">Goals & Backup</button>
+      <button data-tab="today" onclick="switchTab('today')" class="nav-btn-desktop inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-colors whitespace-nowrap flex-shrink-0"><i data-lucide="layout-dashboard" class="w-4 h-4"></i><span>Today</span></button>
+      <button data-tab="library" onclick="switchTab('library')" class="nav-btn-desktop inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-colors whitespace-nowrap flex-shrink-0"><i data-lucide="book-open" class="w-4 h-4"></i><span>Library & Recipes</span></button>
+      <button id="nav-desktop-habits" data-tab="habits" onclick="switchTab('habits')" class="nav-btn-desktop hidden inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-colors whitespace-nowrap flex-shrink-0"><i data-lucide="check-square" class="w-4 h-4"></i><span>Daily Habits</span></button>
+      <button data-tab="goals" onclick="switchTab('goals')" class="nav-btn-desktop inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-colors whitespace-nowrap flex-shrink-0"><i data-lucide="target" class="w-4 h-4"></i><span>Goals & Backup</span></button>
     </nav>
   </header>
 
@@ -1373,7 +1373,7 @@
       document.querySelectorAll('.nav-btn-desktop').forEach(btn => {
         const active = btn.dataset.tab === tab;
         const hiddenCls = (btn.id === 'nav-desktop-habits' && !isNorma) ? 'hidden ' : '';
-        btn.className = `${hiddenCls}nav-btn-desktop px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-colors whitespace-nowrap flex-shrink-0 ${active ? 'bg-surface-800 text-emerald-400' : 'text-zinc-400 hover:text-white'}`;
+        btn.className = `${hiddenCls}nav-btn-desktop inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-colors whitespace-nowrap flex-shrink-0 ${active ? 'bg-surface-800 text-emerald-400' : 'text-zinc-400 hover:text-white'}`;
       });
 
       if (showOb) {
