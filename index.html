@@ -3956,12 +3956,26 @@
       reader.readAsText(file);
     }
 
+    function editActiveProfileName() {
+      const prof = state.profiles[state.activeProfileId];
+      if (!prof) return;
+      const current = prof.name || '';
+      const updated = prompt('Edit your name:', current);
+      if (updated === null) return;
+      const trimmed = updated.trim().slice(0, 30);
+      if (!trimmed) return;
+      prof.name = trimmed;
+      saveState();
+      renderAll();
+      showToast(`Name updated to ${trimmed}`);
+    }
+
     function renderProfileSwitcher() {
       const el = document.getElementById('profile-switcher');
       if (!el) return;
       const prof = state.profiles[state.activeProfileId];
       const name = (prof && prof.name) ? prof.name : 'My Profile';
-      el.innerHTML = `<span class="px-3 py-1 rounded-full bg-emerald-500/15 text-emerald-400 font-bold whitespace-nowrap">${name}</span>`;
+      el.innerHTML = `<button type="button" onclick="editActiveProfileName()" title="Tap to edit your name" aria-label="Edit your name" class="px-3 py-1 rounded-full bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-400 font-bold whitespace-nowrap inline-flex items-center gap-1 transition-colors"><span>${name}</span><i data-lucide="pencil" class="w-3 h-3 opacity-70"></i></button>`;
     }
 
     // ==================== ADD TO HOME SCREEN (iOS / ANDROID) ====================
