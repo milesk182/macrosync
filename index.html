@@ -3337,6 +3337,8 @@
       // Only needed on browsers without native BarcodeDetector (e.g., iOS Safari)
       if (typeof BarcodeDetector !== 'undefined' || typeof Quagga === 'undefined') return;
       let busy = false;
+      let lastCode = null;
+      let streak = 0;
       quaggaLiveTimer = setInterval(async () => {
         if (!isScannerRunning || busy) return;
         const vid = document.querySelector('#reader video');
@@ -3356,8 +3358,17 @@
           snap.getContext('2d').drawImage(vid, sx, sy, Math.round(vw * 0.9), Math.round(vh * 0.6), 0, 0, cw, ch);
           const code = await decodeCanvasWithQuagga(snap);
           if (code && isScannerRunning) {
-            stopScanner();
-            lookupBarcode(code);
+            if (code === lastCode) {
+              streak++;
+            } else {
+              lastCode = code;
+              streak = 1;
+            }
+            // Require 2 consecutive matching reads to avoid noisy misreads on iOS
+            if (streak >= 2) {
+              stopScanner();
+              lookupBarcode(code);
+            }
           }
         } catch {}
         busy = false;
@@ -3655,12 +3666,29 @@
       // Extract numeric UPC/EAN if QR encodes an Open Food Facts or product URL
       const urlDigits = raw.match(/(?:^|\/)(\d{8,14})(?:[/?#]|$)/);
       const clean = urlDigits ? urlDigits[1] : raw;
+      const manualInput = document.getElementById('manual-barcode');
+      if (manualInput) manualInput.value = clean;
+
+      // Try UPC-A / EAN-13 leading-zero variants so iOS Quagga2 matches Android BarcodeDetector
+      const candidates = [clean];
+      if (/^\d{12}$/.test(clean)) candidates.push('0' + clean);
+      if (/^0\d{12}$/.test(clean)) candidates.push(clean.slice(1));
+      if (/^\d{11}$/.test(clean)) { candidates.push('0' + clean); candidates.push('00' + clean); }
 
       status.textContent = `Looking up ${clean}...`;
       try {
-        const res = await fetch(`https://world.openfoodfacts.org/api/v2/product/${encodeURIComponent(clean)}.json`);
-        const data = await res.json();
-        if (data.status === 1 && data.product && data.product.nutriments) {
+        let data = null;
+        let matchedCode = clean;
+        for (const cand of candidates) {
+          const res = await fetch(`https://world.openfoodfacts.org/api/v2/product/${encodeURIComponent(cand)}.json`);
+          const json = await res.json();
+          if (json && json.status === 1 && json.product && json.product.nutriments) {
+            data = json;
+            matchedCode = cand;
+            break;
+          }
+        }
+        if (data && data.status === 1 && data.product && data.product.nutriments) {
           const pObj = data.product;
           const n = pObj.nutriments;
 
@@ -3716,7 +3744,7 @@
 
           servingG = Math.max(1, fmtMacro(servingG));
           const food = {
-            id: 'bc_' + clean,
+            id: 'bc_' + matchedCode,
             name: pObj.product_name || `Barcode ${clean}`,
             meal: targetMeal,
             servingG,
@@ -3738,7 +3766,7 @@
           }
           selectFood(food);
         } else {
-          status.textContent = 'Not found on Open Food Facts. Add it in Library & Recipes.';
+          status.textContent = `Scanned ${clean} — not found on Open Food Facts. Verify digits above or add in Library.`;
         }
       } catch {
         status.textContent = 'Lookup failed. Check connection.';
