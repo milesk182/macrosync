@@ -1438,7 +1438,7 @@
             </div>
             <div>
               <label class="block text-[11px] text-zinc-400 mb-1">Portion Label</label>
-              <input id="el-portion" type="text" placeholder="e.g. 1/2 serving" class="w-full bg-surface-850 border border-zinc-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-emerald-500" />
+              <input id="el-portion" type="text" oninput="autoScaleFromPortion(this.value)" placeholder="e.g. 120g or 1/2 cup" class="w-full bg-surface-850 border border-zinc-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-emerald-500" />
             </div>
           </div>
 
@@ -2271,6 +2271,25 @@
     }
 
     let editingLogUid = null;
+    let editingLogBase = null;
+
+    function parseLeadingPortionNumber(text) {
+      if (!text) return null;
+      const str = String(text).trim();
+      // Match fractions like "1/2" or decimals like "240" / "1.5"
+      const frac = str.match(/^(\d+(?:\.\d+)?)\s*\/\s*(\d+(?:\.\d+)?)/);
+      if (frac) {
+        const num = parseFloat(frac[1]);
+        const den = parseFloat(frac[2]);
+        if (den > 0) return num / den;
+      }
+      const numMatch = str.match(/(\d+(?:\.\d+)?)/);
+      if (numMatch) {
+        const val = parseFloat(numMatch[1]);
+        if (Number.isFinite(val) && val > 0) return val;
+      }
+      return null;
+    }
 
     function openEditLogModal(uid) {
       const id = state.activeProfileId;
@@ -2278,21 +2297,45 @@
       const item = list.find(x => x.uid === uid);
       if (!item) return;
 
+      const portionText = item.portionText || `${item.grams || 100}g`;
+      const parsedQty = parseLeadingPortionNumber(portionText);
+
       editingLogUid = uid;
+      editingLogBase = {
+        qty: parsedQty || (Number(item.grams) > 0 ? Number(item.grams) : null),
+        grams: Number(item.grams) || 100,
+        cal: Number(item.cal) || 0,
+        p: Number(item.p) || 0,
+        c: Number(item.c) || 0,
+        f: Number(item.f) || 0
+      };
+
       document.getElementById('el-name').value = item.name || '';
       document.getElementById('el-meal').value = item.meal || 'Snacks';
-      document.getElementById('el-portion').value = item.portionText || `${item.grams || 100}g`;
-      document.getElementById('el-cal').value = Math.round(Number(item.cal) || 0);
-      document.getElementById('el-p').value = fmtMacro(item.p);
-      document.getElementById('el-c').value = fmtMacro(item.c);
-      document.getElementById('el-f').value = fmtMacro(item.f);
+      document.getElementById('el-portion').value = portionText;
+      document.getElementById('el-cal').value = Math.round(editingLogBase.cal);
+      document.getElementById('el-p').value = fmtMacro(editingLogBase.p);
+      document.getElementById('el-c').value = fmtMacro(editingLogBase.c);
+      document.getElementById('el-f').value = fmtMacro(editingLogBase.f);
 
       document.getElementById('edit-log-modal').classList.remove('hidden');
       lucide.createIcons();
     }
 
+    function autoScaleFromPortion(text) {
+      if (!editingLogBase || !editingLogBase.qty) return;
+      const newQty = parseLeadingPortionNumber(text);
+      if (!newQty || newQty <= 0) return;
+      const ratio = newQty / editingLogBase.qty;
+      document.getElementById('el-cal').value = Math.round(editingLogBase.cal * ratio);
+      document.getElementById('el-p').value = fmtMacro(editingLogBase.p * ratio);
+      document.getElementById('el-c').value = fmtMacro(editingLogBase.c * ratio);
+      document.getElementById('el-f').value = fmtMacro(editingLogBase.f * ratio);
+    }
+
     function closeEditLogModal() {
       editingLogUid = null;
+      editingLogBase = null;
       document.getElementById('edit-log-modal').classList.add('hidden');
     }
 
@@ -2304,9 +2347,17 @@
       const item = list.find(x => x.uid === editingLogUid);
       if (!item) return;
 
+      const newPortion = document.getElementById('el-portion').value.trim() || item.portionText || `${item.grams || 100}g`;
+      if (editingLogBase && editingLogBase.qty) {
+        const newQty = parseLeadingPortionNumber(newPortion);
+        if (newQty && newQty > 0) {
+          item.grams = Math.round(editingLogBase.grams * (newQty / editingLogBase.qty) * 10) / 10;
+        }
+      }
+
       item.name = document.getElementById('el-name').value.trim() || item.name;
       item.meal = document.getElementById('el-meal').value || item.meal;
-      item.portionText = document.getElementById('el-portion').value.trim() || item.portionText || `${item.grams || 100}g`;
+      item.portionText = newPortion;
       item.cal = Math.max(0, parseFloat(document.getElementById('el-cal').value) || 0);
       item.p = Math.max(0, parseFloat(document.getElementById('el-p').value) || 0);
       item.c = Math.max(0, parseFloat(document.getElementById('el-c').value) || 0);
