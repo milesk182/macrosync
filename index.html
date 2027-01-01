@@ -1420,27 +1420,6 @@
       </div>
 
       <form id="edit-log-form" onsubmit="saveEditLogItem(event)" class="p-5 overflow-y-auto space-y-4">
-        <!-- Quick Portion Scaling (e.g. ate half of what was scanned!) -->
-        <div class="bg-surface-850 border border-zinc-800 rounded-2xl p-3.5 space-y-2.5">
-          <div class="flex items-center justify-between">
-            <span class="text-xs font-bold text-white">Adjust How Much You Ate</span>
-            <span id="el-base-note" class="text-[11px] text-zinc-400"></span>
-          </div>
-          <div class="grid grid-cols-6 gap-1.5">
-            <button type="button" onclick="applyEditLogMult(0.25)" class="el-mult-btn py-1.5 rounded-lg bg-surface-900 hover:bg-surface-800 border border-zinc-700 text-[11px] font-bold text-zinc-200 transition-colors">1/4</button>
-            <button type="button" onclick="applyEditLogMult(0.5)" class="el-mult-btn py-1.5 rounded-lg bg-surface-900 hover:bg-surface-800 border border-zinc-700 text-[11px] font-bold text-zinc-200 transition-colors">1/2</button>
-            <button type="button" onclick="applyEditLogMult(0.75)" class="el-mult-btn py-1.5 rounded-lg bg-surface-900 hover:bg-surface-800 border border-zinc-700 text-[11px] font-bold text-zinc-200 transition-colors">3/4</button>
-            <button type="button" onclick="applyEditLogMult(1)" class="el-mult-btn py-1.5 rounded-lg bg-emerald-500/20 border border-emerald-500/50 text-[11px] font-bold text-emerald-400 transition-colors">1×</button>
-            <button type="button" onclick="applyEditLogMult(1.5)" class="el-mult-btn py-1.5 rounded-lg bg-surface-900 hover:bg-surface-800 border border-zinc-700 text-[11px] font-bold text-zinc-200 transition-colors">1.5×</button>
-            <button type="button" onclick="applyEditLogMult(2)" class="el-mult-btn py-1.5 rounded-lg bg-surface-900 hover:bg-surface-800 border border-zinc-700 text-[11px] font-bold text-zinc-200 transition-colors">2×</button>
-          </div>
-          <div class="flex items-center gap-2 pt-0.5">
-            <label for="el-mult" class="text-[11px] text-zinc-400 whitespace-nowrap">Custom multiplier:</label>
-            <input id="el-mult" type="number" step="any" min="0.01" value="1" oninput="applyEditLogMult(this.value, true)" class="w-24 bg-surface-900 border border-zinc-700 rounded-lg px-2.5 py-1 text-xs font-bold text-white focus:outline-none focus:border-emerald-500" />
-            <span class="text-[11px] text-zinc-500">× logged amount</span>
-          </div>
-        </div>
-
         <div class="space-y-3">
           <div>
             <label class="block text-[11px] text-zinc-400 mb-1">Item Name</label>
@@ -2292,7 +2271,6 @@
     }
 
     let editingLogUid = null;
-    let editingLogBase = null;
 
     function openEditLogModal(uid) {
       const id = state.activeProfileId;
@@ -2301,25 +2279,13 @@
       if (!item) return;
 
       editingLogUid = uid;
-      editingLogBase = {
-        grams: Number(item.grams) || 100,
-        portionText: item.portionText || `${item.grams || 100}g`,
-        cal: Number(item.cal) || 0,
-        p: Number(item.p) || 0,
-        c: Number(item.c) || 0,
-        f: Number(item.f) || 0
-      };
-
       document.getElementById('el-name').value = item.name || '';
       document.getElementById('el-meal').value = item.meal || 'Snacks';
-      document.getElementById('el-portion').value = editingLogBase.portionText;
-      document.getElementById('el-cal').value = Math.round(editingLogBase.cal);
-      document.getElementById('el-p').value = fmtMacro(editingLogBase.p);
-      document.getElementById('el-c').value = fmtMacro(editingLogBase.c);
-      document.getElementById('el-f').value = fmtMacro(editingLogBase.f);
-      document.getElementById('el-mult').value = 1;
-      document.getElementById('el-base-note').textContent = `Logged: ${Math.round(editingLogBase.cal)} kcal`;
-      highlightEditMultBtn(1);
+      document.getElementById('el-portion').value = item.portionText || `${item.grams || 100}g`;
+      document.getElementById('el-cal').value = Math.round(Number(item.cal) || 0);
+      document.getElementById('el-p').value = fmtMacro(item.p);
+      document.getElementById('el-c').value = fmtMacro(item.c);
+      document.getElementById('el-f').value = fmtMacro(item.f);
 
       document.getElementById('edit-log-modal').classList.remove('hidden');
       lucide.createIcons();
@@ -2327,58 +2293,20 @@
 
     function closeEditLogModal() {
       editingLogUid = null;
-      editingLogBase = null;
       document.getElementById('edit-log-modal').classList.add('hidden');
-    }
-
-    function highlightEditMultBtn(mult) {
-      const target = Number(mult);
-      const map = [0.25, 0.5, 0.75, 1, 1.5, 2];
-      document.querySelectorAll('.el-mult-btn').forEach((btn, idx) => {
-        const active = Math.abs(map[idx] - target) < 0.001;
-        btn.className = active
-          ? 'el-mult-btn py-1.5 rounded-lg bg-emerald-500/20 border border-emerald-500/50 text-[11px] font-bold text-emerald-400 transition-colors'
-          : 'el-mult-btn py-1.5 rounded-lg bg-surface-900 hover:bg-surface-800 border border-zinc-700 text-[11px] font-bold text-zinc-200 transition-colors';
-      });
-    }
-
-    function applyEditLogMult(rawMult, fromInput = false) {
-      if (!editingLogBase) return;
-      const mult = parseFloat(rawMult);
-      if (!Number.isFinite(mult) || mult <= 0) return;
-
-      if (!fromInput) document.getElementById('el-mult').value = mult;
-      highlightEditMultBtn(mult);
-
-      document.getElementById('el-cal').value = Math.round(editingLogBase.cal * mult);
-      document.getElementById('el-p').value = fmtMacro(editingLogBase.p * mult);
-      document.getElementById('el-c').value = fmtMacro(editingLogBase.c * mult);
-      document.getElementById('el-f').value = fmtMacro(editingLogBase.f * mult);
-
-      const baseLabel = editingLogBase.portionText;
-      if (Math.abs(mult - 1) < 0.001) {
-        document.getElementById('el-portion').value = baseLabel;
-      } else {
-        const fracLabel = mult === 0.25 ? '1/4' : mult === 0.5 ? '1/2' : mult === 0.75 ? '3/4' : `${fmtMacro(mult)}×`;
-        document.getElementById('el-portion').value = `${fracLabel} of ${baseLabel}`;
-      }
     }
 
     function saveEditLogItem(e) {
       e.preventDefault();
-      if (!editingLogUid || !editingLogBase) return;
+      if (!editingLogUid) return;
       const id = state.activeProfileId;
       const list = (state.logs[id] && state.logs[id][currentDate]) || [];
       const item = list.find(x => x.uid === editingLogUid);
       if (!item) return;
 
-      const mult = parseFloat(document.getElementById('el-mult').value);
-      const validMult = Number.isFinite(mult) && mult > 0 ? mult : 1;
-
       item.name = document.getElementById('el-name').value.trim() || item.name;
       item.meal = document.getElementById('el-meal').value || item.meal;
-      item.portionText = document.getElementById('el-portion').value.trim() || editingLogBase.portionText;
-      item.grams = Math.round(editingLogBase.grams * validMult * 10) / 10;
+      item.portionText = document.getElementById('el-portion').value.trim() || item.portionText || `${item.grams || 100}g`;
       item.cal = Math.max(0, parseFloat(document.getElementById('el-cal').value) || 0);
       item.p = Math.max(0, parseFloat(document.getElementById('el-p').value) || 0);
       item.c = Math.max(0, parseFloat(document.getElementById('el-c').value) || 0);
