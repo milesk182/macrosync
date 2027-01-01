@@ -1061,6 +1061,7 @@
         <!-- VIEW 3: BARCODE / QR SCANNER BOX -->
         <div id="scanner-wrap" class="hidden space-y-2.5">
           <div id="reader" class="rounded-xl overflow-hidden bg-black min-h-[180px]"></div>
+          <div id="reader-file" class="hidden"></div>
           <label class="w-full bg-surface-850 hover:bg-surface-800 border border-emerald-500/40 text-emerald-400 font-bold py-2.5 px-3 rounded-xl text-xs flex items-center justify-center gap-2 cursor-pointer transition-colors">
             <i data-lucide="camera" class="w-4 h-4"></i>
             <span>Take Photo of Barcode (iOS Fallback)</span>
@@ -3333,13 +3334,27 @@
       try {
         const formats = getSupportedScanFormats();
         const instance = formats && formats.length
-          ? new Html5Qrcode('reader', { formatsToSupport: formats })
-          : new Html5Qrcode('reader');
+          ? new Html5Qrcode('reader', {
+              formatsToSupport: formats,
+              experimentalFeatures: { useBarCodeDetectorIfSupported: true }
+            })
+          : new Html5Qrcode('reader', {
+              experimentalFeatures: { useBarCodeDetectorIfSupported: true }
+            });
         html5Qr = instance;
+
+        const scanConfig = {
+          fps: 10,
+          qrbox: (vw, vh) => ({
+            width: Math.max(180, Math.floor(vw * 0.85)),
+            height: Math.max(110, Math.floor(vh * 0.55))
+          }),
+          disableFlip: false
+        };
 
         instance.start(
           { facingMode: 'environment' },
-          { fps: 10, qrbox: { width: 230, height: 150 }, disableFlip: false },
+          scanConfig,
           decodedText => {
             stopScanner();
             lookupBarcode(decodedText);
@@ -3348,6 +3363,13 @@
         ).then(() => {
           clearTimeout(startTimeout);
           isScannerStarting = false;
+          // Ensure iOS WebKit plays video inline
+          const vid = document.querySelector('#reader video');
+          if (vid) {
+            vid.setAttribute('playsinline', '');
+            vid.setAttribute('webkit-playsinline', '');
+            vid.muted = true;
+          }
           // If user closed modal while camera was starting, stop cleanly immediately
           if (html5Qr !== instance || document.getElementById('log-modal').classList.contains('hidden')) {
             instance.stop().catch(() => {});
@@ -3356,12 +3378,18 @@
           }
           isScannerRunning = true;
           statusEl.textContent = 'Point camera at barcode or QR code...';
-        }).catch(() => {
+        }).catch(err => {
           clearTimeout(startTimeout);
           isScannerStarting = false;
           isScannerRunning = false;
           html5Qr = null;
-          statusEl.textContent = 'Live camera blocked on this device — tap "Take Photo of Barcode" above or type the code below.';
+          const errName = (err && err.name) || '';
+          const errMsg = String((err && err.message) || err || '');
+          if (errName === 'NotAllowedError' || /permission|denied/i.test(errMsg)) {
+            statusEl.textContent = 'Camera blocked. On iPhone: Settings → Safari → Camera → Allow, or tap "Take Photo of Barcode".';
+          } else {
+            statusEl.textContent = 'Live camera unavailable on this device — tap "Take Photo of Barcode" above or type the digits below.';
+          }
         });
       } catch {
         clearTimeout(startTimeout);
@@ -3386,23 +3414,130 @@
       }
     }
 
+    function loadFileAsImage(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onerror = () => reject(new Error('Could not read file'));
+        reader.onload = ev => {
+          const img = new Image();
+          img.onerror = () => reject(new Error('Could not decode image'));
+          img.onload = () => resolve(img);
+          img.src = ev.target.result;
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+
+    function canvasToJpegFile(canvas, name) {
+      return new Promise(resolve => {
+        canvas.toBlob(blob => {
+          resolve(new File([blob], name, { type: 'image/jpeg' }));
+        }, 'image/jpeg', 0.92);
+      });
+    }
+
+    async function readBarcodeDigitsWithAI(base64Data) {
+      const settings = loadAiSettings();
+      if (!settings.apiKey) return null;
+      const prompt = 'Look at this image of a food package barcode or QR code. Return ONLY a JSON object with the exact digits printed under the barcode (no spaces, no hyphens), using this schema: {"code":"012345678905"}. If no barcode is readable, return {"code":""}.';
+      try {
+        const parsed = await callVisionProvider(settings, prompt, base64Data);
+        const digits = String((parsed && parsed.code) || '').replace(/\D+/g, '');
+        return (digits.length >= 8 && digits.length <= 14) ? digits : null;
+      } catch {
+        return null;
+      }
+    }
+
     async function scanBarcodeFromPhoto(e) {
       const file = e.target.files && e.target.files[0];
       if (!file) return;
       const statusEl = document.getElementById('scanner-status');
       statusEl.textContent = 'Reading barcode from photo...';
       stopScanner();
+
       try {
-        if (typeof Html5Qrcode === 'undefined') throw new Error('Scanner unavailable');
-        const formats = getSupportedScanFormats();
-        const fileScanner = formats && formats.length
-          ? new Html5Qrcode('reader', { formatsToSupport: formats })
-          : new Html5Qrcode('reader');
-        const decodedText = await fileScanner.scanFile(file, false);
-        try { fileScanner.clear(); } catch {}
-        lookupBarcode(decodedText);
+        const img = await loadFileAsImage(file);
+
+        // Downscale giant 12MP–48MP iPhone photos to a Safari-safe canvas
+        const maxDim = 1280;
+        let w = img.width;
+        let h = img.height;
+        if (w > maxDim || h > maxDim) {
+          const ratio = Math.min(maxDim / w, maxDim / h);
+          w = Math.round(w * ratio);
+          h = Math.round(h * ratio);
+        }
+
+        const fullCanvas = document.createElement('canvas');
+        fullCanvas.width = w;
+        fullCanvas.height = h;
+        const fullCtx = fullCanvas.getContext('2d');
+        fullCtx.fillStyle = '#ffffff';
+        fullCtx.fillRect(0, 0, w, h);
+        fullCtx.drawImage(img, 0, 0, w, h);
+
+        // Also build a center horizontal crop (helps 1D UPC barcodes on iPhone)
+        const cw = Math.round(w * 0.86);
+        const ch = Math.round(h * 0.5);
+        const cropCanvas = document.createElement('canvas');
+        cropCanvas.width = cw;
+        cropCanvas.height = ch;
+        const cropCtx = cropCanvas.getContext('2d');
+        cropCtx.fillStyle = '#ffffff';
+        cropCtx.fillRect(0, 0, cw, ch);
+        cropCtx.drawImage(fullCanvas, Math.round((w - cw) / 2), Math.round((h - ch) / 2), cw, ch, 0, 0, cw, ch);
+
+        const fullFile = await canvasToJpegFile(fullCanvas, 'barcode-full.jpg');
+        const cropFile = await canvasToJpegFile(cropCanvas, 'barcode-crop.jpg');
+
+        let decodedText = null;
+
+        // 1) Try native BarcodeDetector first when supported
+        if (typeof BarcodeDetector !== 'undefined') {
+          try {
+            const detector = new BarcodeDetector({ formats: ['qr_code', 'upc_a', 'upc_e', 'ean_13', 'ean_8', 'code_128'] });
+            const hits = await detector.detect(fullCanvas);
+            if (hits && hits.length && hits[0].rawValue) decodedText = hits[0].rawValue;
+            if (!decodedText) {
+              const cropHits = await detector.detect(cropCanvas);
+              if (cropHits && cropHits.length && cropHits[0].rawValue) decodedText = cropHits[0].rawValue;
+            }
+          } catch {}
+        }
+
+        // 2) Try Html5Qrcode on dedicated hidden #reader-file div (never collides with #reader)
+        if (!decodedText && typeof Html5Qrcode !== 'undefined') {
+          const formats = getSupportedScanFormats();
+          const fileScanner = formats && formats.length
+            ? new Html5Qrcode('reader-file', { formatsToSupport: formats })
+            : new Html5Qrcode('reader-file');
+          try {
+            decodedText = await fileScanner.scanFile(cropFile, false);
+          } catch {}
+          if (!decodedText) {
+            try {
+              decodedText = await fileScanner.scanFile(fullFile, false);
+            } catch {}
+          }
+          try { fileScanner.clear(); } catch {}
+        }
+
+        // 3) Bulletproof iOS fallback: ask connected AI to read the printed barcode digits
+        if (!decodedText && loadAiSettings().apiKey) {
+          statusEl.textContent = 'Reading barcode digits with AI...';
+          const base64Data = fullCanvas.toDataURL('image/jpeg', 0.85).split(',')[1];
+          decodedText = await readBarcodeDigitsWithAI(base64Data);
+        }
+
+        if (decodedText) {
+          document.getElementById('manual-barcode').value = decodedText;
+          lookupBarcode(decodedText);
+        } else {
+          statusEl.textContent = 'Could not read barcode from photo. Get closer in good light, connect an AI key, or type the digits below.';
+        }
       } catch {
-        statusEl.textContent = 'Could not read barcode from photo. Try a closer, clearer shot or type the numbers below.';
+        statusEl.textContent = 'Could not read barcode photo. Try a clearer shot or type the numbers below.';
       } finally {
         e.target.value = '';
       }
