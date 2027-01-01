@@ -13,6 +13,7 @@
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://unpkg.com/lucide@latest"></script>
   <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@ericblade/quagga2@1.8.4/dist/quagga.min.js"></script>
   <script>
     tailwind.config = {
       darkMode: 'class',
@@ -3286,11 +3287,11 @@
 
     function getSupportedScanFormats() {
       if (typeof Html5QrcodeSupportedFormats === 'undefined') return undefined;
+      // Note: UPC_EAN_EXTENSION intentionally omitted — it breaks ZXing 1D grocery barcode decoding on iOS Safari
       return [
         Html5QrcodeSupportedFormats.QR_CODE,
         Html5QrcodeSupportedFormats.UPC_A,
         Html5QrcodeSupportedFormats.UPC_E,
-        Html5QrcodeSupportedFormats.UPC_EAN_EXTENSION,
         Html5QrcodeSupportedFormats.EAN_13,
         Html5QrcodeSupportedFormats.EAN_8,
         Html5QrcodeSupportedFormats.CODE_128
@@ -3299,6 +3300,69 @@
 
     let isScannerStarting = false;
     let isScannerRunning = false;
+    let quaggaLiveTimer = null;
+
+    function decodeCanvasWithQuagga(canvas) {
+      return new Promise(resolve => {
+        if (typeof Quagga === 'undefined' || !Quagga.decodeSingle) return resolve(null);
+        try {
+          const dataUrl = canvas.toDataURL('image/jpeg', 0.9);
+          Quagga.decodeSingle({
+            src: dataUrl,
+            numOfWorkers: 0,
+            locate: true,
+            inputStream: { size: Math.min(1000, Math.max(canvas.width, canvas.height)) },
+            decoder: {
+              readers: ['upc_reader', 'upc_e_reader', 'ean_reader', 'ean_8_reader', 'code_128_reader']
+            }
+          }, result => {
+            const code = result && result.codeResult && result.codeResult.code;
+            resolve(code ? String(code) : null);
+          });
+        } catch {
+          resolve(null);
+        }
+      });
+    }
+
+    function stopQuaggaLiveFallback() {
+      if (quaggaLiveTimer) {
+        clearInterval(quaggaLiveTimer);
+        quaggaLiveTimer = null;
+      }
+    }
+
+    function startQuaggaLiveFallback() {
+      stopQuaggaLiveFallback();
+      // Only needed on browsers without native BarcodeDetector (e.g., iOS Safari)
+      if (typeof BarcodeDetector !== 'undefined' || typeof Quagga === 'undefined') return;
+      let busy = false;
+      quaggaLiveTimer = setInterval(async () => {
+        if (!isScannerRunning || busy) return;
+        const vid = document.querySelector('#reader video');
+        if (!vid || !vid.videoWidth || !vid.videoHeight) return;
+        busy = true;
+        try {
+          const vw = vid.videoWidth;
+          const vh = vid.videoHeight;
+          const scale = Math.min(1, 900 / Math.max(vw, vh));
+          const cw = Math.round(vw * scale * 0.9);
+          const ch = Math.round(vh * scale * 0.6);
+          const sx = Math.round((vw - vw * 0.9) / 2);
+          const sy = Math.round((vh - vh * 0.6) / 2);
+          const snap = document.createElement('canvas');
+          snap.width = cw;
+          snap.height = ch;
+          snap.getContext('2d').drawImage(vid, sx, sy, Math.round(vw * 0.9), Math.round(vh * 0.6), 0, 0, cw, ch);
+          const code = await decodeCanvasWithQuagga(snap);
+          if (code && isScannerRunning) {
+            stopScanner();
+            lookupBarcode(code);
+          }
+        } catch {}
+        busy = false;
+      }, 650);
+    }
 
     function toggleScanner() {
       if (currentLogMode === 'scan' && !document.getElementById('scanner-wrap').classList.contains('hidden')) {
@@ -3344,11 +3408,16 @@
         html5Qr = instance;
 
         const scanConfig = {
-          fps: 10,
+          fps: 12,
           qrbox: (vw, vh) => ({
-            width: Math.max(180, Math.floor(vw * 0.85)),
-            height: Math.max(110, Math.floor(vh * 0.55))
+            width: Math.max(200, Math.floor(vw * 0.88)),
+            height: Math.max(120, Math.floor(vh * 0.58))
           }),
+          videoConstraints: {
+            facingMode: { ideal: 'environment' },
+            width: { ideal: 1280 },
+            height: { ideal: 720 }
+          },
           disableFlip: false
         };
 
@@ -3377,7 +3446,8 @@
             return;
           }
           isScannerRunning = true;
-          statusEl.textContent = 'Point camera at barcode or QR code...';
+          statusEl.textContent = 'Hold phone 6–10 inches from barcode in good light...';
+          startQuaggaLiveFallback();
         }).catch(err => {
           clearTimeout(startTimeout);
           isScannerStarting = false;
@@ -3401,6 +3471,7 @@
     }
 
     function stopScanner() {
+      stopQuaggaLiveFallback();
       const instance = html5Qr;
       html5Qr = null;
       isScannerStarting = false;
@@ -3506,7 +3577,15 @@
           } catch {}
         }
 
-        // 2) Try Html5Qrcode on dedicated hidden #reader-file div (never collides with #reader)
+        // 2) Try Quagga2 (best pure-JS 1D UPC/EAN grocery barcode engine on iOS Safari)
+        if (!decodedText) {
+          decodedText = await decodeCanvasWithQuagga(cropCanvas);
+        }
+        if (!decodedText) {
+          decodedText = await decodeCanvasWithQuagga(fullCanvas);
+        }
+
+        // 3) Try Html5Qrcode on dedicated hidden #reader-file div (never collides with #reader)
         if (!decodedText && typeof Html5Qrcode !== 'undefined') {
           const formats = getSupportedScanFormats();
           const fileScanner = formats && formats.length
