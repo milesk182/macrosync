@@ -3316,8 +3316,17 @@
               readers: ['upc_reader', 'upc_e_reader', 'ean_reader', 'ean_8_reader', 'code_128_reader']
             }
           }, result => {
-            const code = result && result.codeResult && result.codeResult.code;
-            resolve(code ? String(code) : null);
+            const cr = result && result.codeResult;
+            if (!cr || !cr.code) return resolve(null);
+            // Reject low-confidence blurry reads (prevents iOS 2-digit misreads that still pass mod-10 checksum)
+            if (Array.isArray(cr.decodedCodes)) {
+              const errs = cr.decodedCodes.filter(c => typeof c.error === 'number').map(c => c.error);
+              if (errs.length) {
+                const avgErr = errs.reduce((a, b) => a + b, 0) / errs.length;
+                if (avgErr > 0.18) return resolve(null);
+              }
+            }
+            resolve(String(cr.code));
           });
         } catch {
           resolve(null);
@@ -3663,9 +3672,10 @@
         } catch {}
       }
 
-      // Extract numeric UPC/EAN if QR encodes an Open Food Facts or product URL
+      // Extract numeric UPC/EAN if QR encodes an Open Food Facts or product URL; strip spaces/hyphens
       const urlDigits = raw.match(/(?:^|\/)(\d{8,14})(?:[/?#]|$)/);
-      const clean = urlDigits ? urlDigits[1] : raw;
+      const stripped = raw.replace(/[\s-]+/g, '');
+      const clean = urlDigits ? urlDigits[1] : (/^\d{8,14}$/.test(stripped) ? stripped : raw);
       const manualInput = document.getElementById('manual-barcode');
       if (manualInput) manualInput.value = clean;
 
@@ -3675,18 +3685,48 @@
       if (/^0\d{12}$/.test(clean)) candidates.push(clean.slice(1));
       if (/^\d{11}$/.test(clean)) { candidates.push('0' + clean); candidates.push('00' + clean); }
 
+      // Check local Library first for any already-saved barcode variant
+      const localMatch = state.foods.find(x => candidates.some(c => x.id === 'bc_' + c));
+      if (localMatch) {
+        status.textContent = `Found in Library: ${localMatch.name}`;
+        selectFood(localMatch);
+        return;
+      }
+
+      const endpoints = [
+        c => `https://world.openfoodfacts.org/api/v2/product/${encodeURIComponent(c)}.json`,
+        c => `https://us.openfoodfacts.org/api/v2/product/${encodeURIComponent(c)}.json`,
+        c => `https://world.openfoodfacts.org/api/v0/product/${encodeURIComponent(c)}.json`
+      ];
+
       status.textContent = `Looking up ${clean}...`;
+      let lastHttpStatus = null;
+      let lastErrMsg = null;
+      let sawServerOrNetError = false;
       try {
         let data = null;
         let matchedCode = clean;
         for (const cand of candidates) {
-          const res = await fetch(`https://world.openfoodfacts.org/api/v2/product/${encodeURIComponent(cand)}.json`);
-          const json = await res.json();
-          if (json && json.status === 1 && json.product && json.product.nutriments) {
-            data = json;
-            matchedCode = cand;
-            break;
+          for (const makeUrl of endpoints) {
+            try {
+              const res = await fetch(makeUrl(cand));
+              lastHttpStatus = res.status;
+              if (!res.ok) {
+                if (res.status >= 500 || res.status === 429) sawServerOrNetError = true;
+                continue;
+              }
+              const json = await res.json();
+              if (json && json.status === 1 && json.product && json.product.nutriments) {
+                data = json;
+                matchedCode = cand;
+                break;
+              }
+            } catch (reqErr) {
+              sawServerOrNetError = true;
+              lastErrMsg = (reqErr && reqErr.message) ? reqErr.message : 'Network/CORS error';
+            }
           }
+          if (data) break;
         }
         if (data && data.status === 1 && data.product && data.product.nutriments) {
           const pObj = data.product;
@@ -3765,11 +3805,15 @@
             saveState();
           }
           selectFood(food);
+        } else if (sawServerOrNetError) {
+          const detail = lastErrMsg || (lastHttpStatus ? `HTTP ${lastHttpStatus}` : 'connection error');
+          status.textContent = `Lookup error for ${clean} (${detail}). Check connection and tap Lookup to retry.`;
         } else {
-          status.textContent = `Scanned ${clean} — not found on Open Food Facts. Verify digits above or add in Library.`;
+          const codeNote = lastHttpStatus ? ` (HTTP ${lastHttpStatus})` : '';
+          status.textContent = `Scanned ${clean} — not found on Open Food Facts${codeNote}. Compare digits with package (check for a misread digit) and edit above or tap Retry.`;
         }
-      } catch {
-        status.textContent = 'Lookup failed. Check connection.';
+      } catch (err) {
+        status.textContent = `Lookup failed for ${clean} (${(err && err.message) || 'network error'}). Check connection.`;
       }
     }
 
