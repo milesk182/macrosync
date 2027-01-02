@@ -1063,9 +1063,9 @@
         <div id="scanner-wrap" class="hidden space-y-2.5">
           <div id="reader" class="rounded-xl overflow-hidden bg-black min-h-[180px]"></div>
           <div id="reader-file" class="hidden"></div>
-          <label class="w-full bg-surface-850 hover:bg-surface-800 border border-emerald-500/40 text-emerald-400 font-bold py-2.5 px-3 rounded-xl text-xs flex items-center justify-center gap-2 cursor-pointer transition-colors">
+          <label id="ios-barcode-photo-btn" class="hidden w-full bg-surface-850 hover:bg-surface-800 border border-emerald-500/40 text-emerald-400 font-bold py-2.5 px-3 rounded-xl text-xs flex items-center justify-center gap-2 cursor-pointer transition-colors">
             <i data-lucide="camera" class="w-4 h-4"></i>
-            <span>Take Photo of Barcode (iOS Fallback)</span>
+            <span>Take Photo of Barcode</span>
             <input type="file" accept="image/*" capture="environment" onchange="scanBarcodeFromPhoto(event)" class="hidden" />
           </label>
           <div class="flex gap-2">
@@ -3390,6 +3390,8 @@
         return;
       }
       switchLogMode('scan');
+      const iosPhotoBtn = document.getElementById('ios-barcode-photo-btn');
+      if (iosPhotoBtn) iosPhotoBtn.classList.toggle('hidden', detectMobileOS() !== 'ios');
       const statusEl = document.getElementById('scanner-status');
       const fileNotice = document.getElementById('scanner-file-notice');
       const isFileProtocol = window.location.protocol === 'file:';
