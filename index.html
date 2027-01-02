@@ -2132,7 +2132,7 @@
                 </div>
                 <div>
                   <h3 class="text-sm font-bold text-white">${m.id}</h3>
-                  <p class="text-[11px] text-zinc-400">${mealCal} kcal ${items.length ? `• ${mealP}P / ${mealC}C / ${mealF}F` : ''}</p>
+                  <p class="text-xs font-bold text-zinc-400">${mealCal} kcal ${items.length ? `• <span class="text-blue-400">${mealP}P</span> / <span class="text-amber-400">${mealC}C</span> / <span class="text-rose-400">${mealF}F</span>` : ''}</p>
                 </div>
               </div>
               <button onclick="openLogModal('${m.id}')" class="bg-surface-850 hover:bg-surface-800 border border-zinc-700 text-emerald-400 hover:text-emerald-300 text-xs font-semibold px-3 py-1.5 rounded-xl flex items-center gap-1 transition-colors">
@@ -2143,8 +2143,8 @@
               ${items.map(it => `
                 <div class="py-2.5 flex items-center justify-between gap-2 text-sm hover:bg-surface-850/60 rounded-lg px-1.5 -mx-1.5 transition-colors">
                   <button type="button" onclick="openEditLogModal('${it.uid}')" class="flex-1 min-w-0 text-left">
-                    <div class="font-semibold text-zinc-200 truncate">${it.name}</div>
-                    <div class="text-xs text-zinc-400">${it.portionText || `${it.grams}g`} • ${fmtMacro(it.p)}P / ${fmtMacro(it.c)}C / ${fmtMacro(it.f)}F</div>
+                    <div class="font-bold text-white truncate">${it.name}</div>
+                    <div class="text-xs font-bold text-zinc-400">${it.portionText || `${it.grams}g`} • <span class="text-blue-400">${fmtMacro(it.p)}P</span> / <span class="text-amber-400">${fmtMacro(it.c)}C</span> / <span class="text-rose-400">${fmtMacro(it.f)}F</span></div>
                   </button>
                   <div class="flex items-center gap-2 flex-shrink-0">
                     <button type="button" onclick="openEditLogModal('${it.uid}')" class="font-bold text-white hover:text-emerald-400 px-1 transition-colors" title="Edit portion or macros">${Math.round(it.cal)}</button>
@@ -2449,10 +2449,10 @@
             </button>
             <div class="min-w-0">
               <div class="flex items-center gap-1.5 flex-wrap">
-                <span class="font-semibold text-white">${f.name}</span>
+                <span class="font-bold text-white">${f.name}</span>
                 ${badgeParts.join('')}
               </div>
-              <div class="text-xs text-zinc-400 mt-0.5">${fmtMacro(f.cal)} kcal • ${fmtMacro(f.p)}P / ${fmtMacro(f.c)}C / ${fmtMacro(f.f)}F <span class="text-zinc-500">(${describeFoodBase(f)})</span></div>
+              <div class="text-xs font-bold text-zinc-400 mt-0.5">${fmtMacro(f.cal)} kcal • <span class="text-blue-400">${fmtMacro(f.p)}P</span> / <span class="text-amber-400">${fmtMacro(f.c)}C</span> / <span class="text-rose-400">${fmtMacro(f.f)}F</span> <span class="font-medium text-zinc-500">(${describeFoodBase(f)})</span></div>
             </div>
           </div>
           <div class="flex items-center gap-1.5 self-end sm:self-center flex-shrink-0">
@@ -3078,11 +3078,11 @@
             ${starSvgHtml(Boolean(f.favorite), 'w-4 h-4')}
           </button>
           <button type="button" onclick="selectFoodById('${f.id}')" class="flex-1 text-left min-w-0">
-            <div class="text-sm font-semibold text-white flex items-center gap-1.5 flex-wrap">
+            <div class="text-sm font-bold text-white flex items-center gap-1.5 flex-wrap">
               <span class="truncate">${f.name}</span>
               <span class="px-1.5 py-0.5 rounded bg-surface-800 text-zinc-400 text-[11px] font-medium">${f.meal || 'Snacks'}</span>
             </div>
-            <div class="text-xs text-zinc-400">${describeFoodBase(f)} • ${fmtMacro(f.cal)} kcal (${fmtMacro(f.p)}P / ${fmtMacro(f.c)}C / ${fmtMacro(f.f)}F)</div>
+            <div class="text-xs font-bold text-zinc-400">${describeFoodBase(f)} • ${fmtMacro(f.cal)} kcal (<span class="text-blue-400">${fmtMacro(f.p)}P</span> / <span class="text-amber-400">${fmtMacro(f.c)}C</span> / <span class="text-rose-400">${fmtMacro(f.f)}F</span>)</div>
           </button>
           <button type="button" onclick="selectFoodById('${f.id}')" class="p-1.5 rounded-lg bg-emerald-500/15 text-emerald-400 hover:bg-emerald-500/25 flex-shrink-0" title="Choose portion & log">
             <i data-lucide="plus" class="w-4 h-4"></i>
