@@ -1447,7 +1447,7 @@
           <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
             <div>
               <label class="block text-[11px] text-zinc-400 mb-1">Calories</label>
-              <input id="el-cal" type="number" step="1" min="0" required class="w-full bg-surface-850 border border-zinc-700 rounded-xl px-2.5 py-2 text-sm font-bold text-white focus:outline-none focus:border-emerald-500" />
+              <input id="el-cal" type="number" step="1" min="0" required oninput="autoScaleFromCalories(this.value)" class="w-full bg-surface-850 border border-zinc-700 rounded-xl px-2.5 py-2 text-sm font-bold text-white focus:outline-none focus:border-emerald-500" />
             </div>
             <div>
               <label class="block text-[11px] text-blue-400 mb-1">Protein (g)</label>
@@ -2305,6 +2305,7 @@
       editingLogUid = uid;
       editingLogBase = {
         qty: parsedQty || (Number(item.grams) > 0 ? Number(item.grams) : null),
+        portionText,
         grams: Number(item.grams) || 100,
         cal: Number(item.cal) || 0,
         p: Number(item.p) || 0,
@@ -2333,6 +2334,24 @@
       document.getElementById('el-p').value = fmtMacro(editingLogBase.p * ratio);
       document.getElementById('el-c').value = fmtMacro(editingLogBase.c * ratio);
       document.getElementById('el-f').value = fmtMacro(editingLogBase.f * ratio);
+    }
+
+    function autoScaleFromCalories(val) {
+      if (!editingLogBase || !editingLogBase.cal || editingLogBase.cal <= 0) return;
+      const newCal = parseFloat(val);
+      if (!Number.isFinite(newCal) || newCal < 0) return;
+      const ratio = newCal / editingLogBase.cal;
+      document.getElementById('el-p').value = fmtMacro(editingLogBase.p * ratio);
+      document.getElementById('el-c').value = fmtMacro(editingLogBase.c * ratio);
+      document.getElementById('el-f').value = fmtMacro(editingLogBase.f * ratio);
+      if (editingLogBase.qty && editingLogBase.portionText && newCal > 0) {
+        const scaledQty = fmtMacro(editingLogBase.qty * ratio);
+        const origStr = editingLogBase.portionText;
+        const replaced = origStr.replace(/(\d+(?:\.\d+)?\s*\/\s*\d+(?:\.\d+)?|\d+(?:\.\d+)?)/, String(scaledQty));
+        if (replaced !== origStr || scaledQty === editingLogBase.qty) {
+          document.getElementById('el-portion').value = replaced;
+        }
+      }
     }
 
     function closeEditLogModal() {
